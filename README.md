@@ -10,9 +10,11 @@ See [docs/product.md](docs/product.md) for the vision and roadmap,
 
 ## Status
 
-Milestone **M1 — logic core**: puzzle parsing, consistency checking, exact solver,
-simplest-first logical solver, and the first techniques (Naked Single, Hidden Single).
-The WPF app project exists as an empty shell; the UI arrives in M3.
+Milestones **M1–M2 — logic core and generation**: puzzle parsing, consistency
+checking, exact solver, simplest-first logical solver, techniques from Naked/Hidden
+Singles through Locked Candidates and naked/hidden pairs, triples, and quads, a
+technique-based difficulty rater, and a deterministic seeded puzzle generator with
+daily-puzzle seeds. The WPF app project exists as an empty shell; the UI arrives in M3.
 
 ## Layout
 

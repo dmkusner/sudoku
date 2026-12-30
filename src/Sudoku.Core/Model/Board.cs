@@ -186,8 +186,8 @@ public sealed class Board
 
     public Board Clone() => new((int[])_values.Clone(), (ushort[])_candidates.Clone(), (bool[])_givens.Clone());
 
-    /// <summary>Builds a board (no givens) from 81 values where 0 means empty.</summary>
-    internal static Board FromValues(int[] values)
+    /// <summary>Builds a board from 81 values where 0 means empty; optionally marks the placed digits as givens.</summary>
+    internal static Board FromValues(int[] values, bool asGiven = false)
     {
         if (values.Length != CellCount)
         {
@@ -199,7 +199,7 @@ public sealed class Board
         {
             if (values[cell] != 0)
             {
-                board.PlaceDigit(cell, values[cell]);
+                board.PlaceDigit(cell, values[cell], asGiven);
             }
         }
 

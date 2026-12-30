@@ -11,6 +11,13 @@ unique and spaced for later insertion. `Tier` groups techniques by family.
 |---:|---|---|---|---|
 | 100 | Naked Single | Singles | `naked-single` | M1 |
 | 200 | Hidden Single | Singles | `hidden-single` | M1 |
+| 300 | Locked Candidate | Intersections | `locked-candidates` | M2 |
+| 400 | Naked Pair | Subsets | `naked-pair` | M2 |
+| 450 | Hidden Pair | Subsets | `hidden-pair` | M2 |
+| 500 | Naked Triple | Subsets | `naked-triple` | M2 |
+| 550 | Hidden Triple | Subsets | `hidden-triple` | M2 |
+| 600 | Naked Quad | Subsets | `naked-quad` | M2 |
+| 650 | Hidden Quad | Subsets | `hidden-quad` | M2 |
 
 ## Planned
 
@@ -19,9 +26,6 @@ Names in parentheses are the equivalents in the Enjoy Sudoku manual.
 
 | Technique | Tier | Target |
 |---|---|---|
-| Locked Candidate — pointing and claiming (Locked Candidate) | Intersections | M2 |
-| Naked Pair, Hidden Pair | Subsets | M2 |
-| Naked Triple, Hidden Triple, Naked Quad, Hidden Quad | Subsets | M2 |
 | X-Wing, Swordfish, Jellyfish | Fish | M6 |
 | Finned Fish, Sashimi Fish | Fish | M6 |
 | XY-Wing, XYZ-Wing | Wings | M6 |
@@ -55,3 +59,29 @@ Create `src/Sudoku.Core/Techniques/Steps/<Name>.cs` implementing `ITechnique`:
    placements/eliminations, highlights, and that `ApplyTo` changes the board.
 7. Document a short idea/algorithm note for the technique below this line and add
    it to the table above.
+
+## Implementation notes
+
+- **Naked Single** — scans cells in index order; a cell with exactly one remaining
+  candidate is placed. Evidence: the cell plus every filled peer (they removed the
+  other eight digits).
+- **Hidden Single** — scans houses (rows, columns, boxes) then digits 1–9; if a
+  digit has exactly one candidate cell in a house, it is placed there. Evidence:
+  the house cells holding that digit's candidates.
+- **Locked Candidate** (`locked-candidates`; pointing and claiming share one rank) —
+  pointing: in a box, a digit's candidates (two or more) all lie in one row or
+  column, so the digit is eliminated from the rest of that line. Claiming: in a
+  row or column, a digit's candidates all lie in one box, so it is eliminated from
+  the rest of that box. Boxes are scanned first (pointing), then lines (claiming);
+  digits are tried 1–9. A digit confined to a single cell is a hidden single and
+  is ignored here.
+- **Naked subsets (pair, triple, quad)** — in each house, choose k empty cells with
+  2..k candidates whose combined candidates number exactly k; those k digits are
+  eliminated from every other cell in the house. Implemented once in
+  `NakedSubsetTechnique`; the per-size classes only set rank, name and size.
+  Subsets with nothing left to eliminate are skipped.
+- **Hidden subsets (pair, triple, quad)** — in each house, choose k digits that each
+  appear as candidates in 2..k cells and whose candidate cells together number
+  exactly k; every other candidate in those k cells is eliminated. Digits confined
+  to a single cell (hidden singles) are excluded. Implemented once in
+  `HiddenSubsetTechnique`.

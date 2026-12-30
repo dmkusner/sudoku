@@ -94,4 +94,25 @@ internal static class TestPuzzles
         ".........",
         ".........",
         ".........");
+
+    /// <summary>Puzzle needing locked candidates (generated: seed 1, LockedCandidates band).</summary>
+    public static readonly string LockedCandidatesSample =
+        "3..48.2......5....4....76.973..4....2..86.3.7..97..5....1..8......5...........496";
+
+    public static readonly string LockedCandidatesSampleSolution =
+        "395486271167952843428317659736145982254869317819723564941638725672594138583271496";
+
+    /// <summary>Puzzle needing a subset technique (generated: seed 1, Subsets band).</summary>
+    public static readonly string SubsetsSample =
+        "...89.7....8.6..15.....2.....13.....8.42....32....1..83..9....6....1..5...5...4..";
+
+    public static readonly string SubsetsSampleSolution =
+        "143895762928467315576132849761389524854276193239541678317954286482613957695728431";
+
+    /// <summary>Puzzle beyond the current catalogue (generated: seed 1, Advanced band).</summary>
+    public static readonly string AdvancedSample =
+        "3..48.2...........4....76.973..4....2..86.3.7..97..5....1..8......5...........496";
+
+    public static readonly string AdvancedSampleSolution =
+        "395486271167952843428317659736145982254869317819723564941638725672594138583271496";
 }

@@ -20,7 +20,7 @@ Everything in Core must be buildable and testable without Windows.
 | `Sudoku.Core.Validation` | `ConsistencyChecker` — duplicate detection, completion check |
 | `Sudoku.Core.Solving` | `ExactSolver` (backtracking, counts solutions up to 2), `LogicalSolver` (simplest-first human solving) |
 | `Sudoku.Core.Techniques` | `ITechnique`, `TechniqueResult`, `TechniqueCatalog`, `TechniqueTier`, individual techniques under `Steps/` |
-| `Sudoku.Core.Generation` | *(planned, M2)* seeded generator and difficulty rater |
+| `Sudoku.Core.Generation` | `PuzzleGenerator` (seeded, uniqueness-preserving), `DailySeed`, `Difficulty` / `DifficultyRater`, `GeneratedPuzzle`, `SeededRandom` |
 
 ## Board model
 
@@ -69,10 +69,29 @@ The same shape will later drive hint display, chain highlighting, and coloring.
   the board is complete (`Solved = true`) or no technique applies (`Solved = false`
   with a `StopReason`). Guards against techniques that fail to change the board.
 
-## Determinism and daily puzzles (planned, M2)
+## Generation, rating, and daily puzzles
 
-The generator API will be `Generate(seed, difficulty)`. Daily puzzles become
-`seed = Hash(date, level)`: offline, reproducible, identical for everyone.
+- **Deterministic RNG** — `SeededRandom` is SplitMix64 (plus Fisher–Yates shuffle),
+  so results depend only on the seed, not on `System.Random`'s implementation.
+- **PuzzleGenerator.Generate(seed, difficulty)** — builds a random complete grid by
+  backtracking with shuffled digits, then removes clues in shuffled cell order while
+  the puzzle keeps a unique solution (checked with `ExactSolver`). For bands up to
+  `Subsets`, a removal is also accepted only while the puzzle stays solvable with
+  that band's techniques or simpler. If the finished puzzle does not rate at the
+  requested band, the generator retries (up to 500 attempts, same RNG stream) and
+  throws if it still cannot match. The result is a `GeneratedPuzzle` holding the
+  puzzle (clues marked as givens), the full solution, the seed, and the rating.
+- **Difficulty bands** — `Difficulty.SinglesOnly` (singles), `LockedCandidates`,
+  `Subsets`, and `Advanced` (needs techniques beyond the current catalogue, or
+  cannot be solved logically). `DifficultyRater.Rate` runs the simplest-first
+  solver with the full catalogue and reports the hardest technique used, the band
+  it maps to, and whether the puzzle was solved logically. M6 replaces these
+  provisional bands with the calibrated nine-level ladder.
+- **Daily puzzles** — `DailySeed.ForDate(date, level)` hashes `"yyyy-MM-dd:level"`
+  (FNV-1a 64 + SplitMix64 avalanche); `PuzzleGenerator.GenerateDaily(date,
+  difficulty)` passes the date and `(int)difficulty` as the level. Offline,
+  reproducible, identical for everyone; the hash values are pinned by tests so
+  every player's daily puzzle stays stable across releases.
 
 ## Environment notes
 

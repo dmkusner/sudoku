@@ -25,5 +25,16 @@ public sealed class TechniqueCatalog
     public IReadOnlyList<ITechnique> Techniques => _techniques;
 
     /// <summary>The techniques implemented so far, simplest first.</summary>
-    public static TechniqueCatalog Default { get; } = new([NakedSingle.Instance, HiddenSingle.Instance]);
+    public static TechniqueCatalog Default { get; } = new(
+    [
+        NakedSingle.Instance,
+        HiddenSingle.Instance,
+        LockedCandidates.Instance,
+        NakedPair.Instance,
+        HiddenPair.Instance,
+        NakedTriple.Instance,
+        HiddenTriple.Instance,
+        NakedQuad.Instance,
+        HiddenQuad.Instance,
+    ]);
 }

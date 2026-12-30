@@ -54,8 +54,8 @@ Reference material:
 
 | Milestone | Content |
 |---|---|
-| **M1** | Logic core walking skeleton: board model, parsing, consistency checker, exact solver, technique framework, naked/hidden singles, logical solver, tests |
-| **M2** | Seeded generator (uniqueness-preserving) + difficulty rating + intersections and subsets |
+| **M1** *(done)* | Logic core walking skeleton: board model, parsing, consistency checker, exact solver, technique framework, naked/hidden singles, logical solver, tests |
+| **M2** *(done)* | Seeded generator (uniqueness-preserving) + difficulty rating + intersections and subsets |
 | **M3** | WPF shell: custom-drawn board, manual entry, pencil marks, validation on demand, undo/redo |
 | **M4** | Hint UI: simplest-first next step, explanations, highlights, apply step, reveal solution |
 | **M5** | Coloring tools (cell + candidate palette) integrated with hint highlights |

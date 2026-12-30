@@ -12,10 +12,20 @@ public class LogicalSolverTests
     {
         var techniques = TechniqueCatalog.Default.Techniques;
 
-        Assert.Equal(2, techniques.Count);
-        Assert.Equal("naked-single", techniques[0].Id);
-        Assert.Equal("hidden-single", techniques[1].Id);
-        Assert.True(techniques[0].Rank < techniques[1].Rank);
+        Assert.Equal(
+            [
+                "naked-single",
+                "hidden-single",
+                "locked-candidates",
+                "naked-pair",
+                "hidden-pair",
+                "naked-triple",
+                "hidden-triple",
+                "naked-quad",
+                "hidden-quad",
+            ],
+            techniques.Select(t => t.Id));
+        Assert.Equal(techniques.OrderBy(t => t.Rank), techniques);
         Assert.Equal(techniques.Count, techniques.Select(t => t.Id).Distinct().Count());
         Assert.Equal(techniques.Count, techniques.Select(t => t.Rank).Distinct().Count());
     }
