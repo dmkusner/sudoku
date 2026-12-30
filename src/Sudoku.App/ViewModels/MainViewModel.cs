@@ -50,6 +50,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         TogglePencilCommand = new RelayCommand(TogglePencil, () => CanUsePencilMode);
         EraseCommand = new RelayCommand(Erase);
         RestartCommand = new RelayCommand(Restart, () => CanClearEntries);
+        HintCommand = new RelayCommand(RequestHint, () => !IsEnteringPuzzle);
+        ApplyHintCommand = new RelayCommand(ApplyHint, () => HasActiveHint);
+        RevealCommand = new RelayCommand(RevealSolution);
         DigitCommand = new RelayCommand(parameter =>
         {
             if (parameter is string text && int.TryParse(text, out int digit))
@@ -101,6 +104,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
             ? "Digits toggle pencil marks in the selected cell."
             : "Digits place values in the selected cell.";
 
+    /// <summary>True while a hint step is on display (drives the hint card and board highlights).</summary>
+    public bool HasActiveHint => Session.CurrentHint is { Step: not null };
+
+    public string HintHeading => Session.CurrentHint?.Step is { } step ? $"HINT · {step.Technique.Name}" : string.Empty;
+
+    public string HintSummary => Session.CurrentHint?.Step?.Summary ?? string.Empty;
+
+    public string HintExplanation => Session.CurrentHint?.Step?.Explanation ?? string.Empty;
+
+    /// <summary>True when the message card should show the plain status message (no hint on display).</summary>
+    public bool IsStatusVisible => !HasActiveHint && _statusMessage.Length > 0;
+
+    public bool IsMessageCardVisible => HasActiveHint || IsStatusVisible;
+
     public RelayCommand NewGameCommand { get; }
 
     public RelayCommand ManualEntryCommand { get; }
@@ -120,6 +137,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public RelayCommand RestartCommand { get; }
 
     public RelayCommand DigitCommand { get; }
+
+    public RelayCommand HintCommand { get; }
+
+    public RelayCommand ApplyHintCommand { get; }
+
+    public RelayCommand RevealCommand { get; }
 
     /// <summary>Runs a command if it can currently execute (used by keyboard shortcuts).</summary>
     public void Execute(RelayCommand command)
@@ -214,6 +237,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void Check()
     {
+        // Check clears the hint itself, since the status card and the hint card share one slot.
         ValidationReport report = Session.Check();
         if (!report.IsConsistent)
         {
@@ -256,7 +280,84 @@ public sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        SetStatus(ModeHint, StatusKind.Info);
+        if (!HasActiveHint)
+        {
+            SetStatus(ModeHint, StatusKind.Info);
+        }
+
+        Refresh();
+    }
+
+    /// <summary>Removes the hint on display (Esc), leaving the board as it is.</summary>
+    public void DismissHint()
+    {
+        if (Session.CurrentHint is null)
+        {
+            return;
+        }
+
+        Session.ClearHint();
+        Refresh();
+    }
+
+    private void RequestHint()
+    {
+        HintResult result = Session.RequestHint();
+        if (result.Availability == HintAvailability.Available)
+        {
+            SetStatus(string.Empty, StatusKind.Info); // the hint card replaces the status card
+        }
+        else
+        {
+            StatusKind tone = result.Availability switch
+            {
+                HintAvailability.InvalidGrid or HintAvailability.NoSolution => StatusKind.Error,
+                HintAvailability.AlreadySolved => StatusKind.Success,
+                _ => StatusKind.Info,
+            };
+            SetStatus(result.Message, tone);
+        }
+
+        Refresh();
+    }
+
+    private void ApplyHint()
+    {
+        if (Session.CurrentHint?.Step is not { } step || !Session.ApplyHint())
+        {
+            return;
+        }
+
+        if (Session.IsSolved)
+        {
+            SetStatus("Solved! Every row, column, and box is complete and conflict-free.", StatusKind.Success);
+        }
+        else
+        {
+            SetStatus($"Applied: {step.Summary}", StatusKind.Info);
+        }
+
+        Refresh();
+    }
+
+    private void RevealSolution()
+    {
+        RevealResult result = Session.RevealSolution();
+        if (result.Revealed)
+        {
+            SetStatus(result.Message, StatusKind.Success);
+        }
+        else
+        {
+            StatusKind tone = result.Status switch
+            {
+                RevealStatus.InvalidGrid or RevealStatus.NoSolution => StatusKind.Error,
+                RevealStatus.AlreadySolved => StatusKind.Success,
+                _ => StatusKind.Info,
+            };
+            SetStatus(result.Message, tone);
+        }
+
         Refresh();
     }
 
@@ -300,6 +401,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _statusTone = tone;
         OnPropertyChanged(nameof(StatusMessage));
         OnPropertyChanged(nameof(StatusTone));
+        OnPropertyChanged(nameof(IsStatusVisible));
+        OnPropertyChanged(nameof(IsMessageCardVisible));
     }
 
     private void Refresh()

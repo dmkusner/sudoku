@@ -5,12 +5,14 @@ using System.Windows.Media;
 using Sudoku.App.ViewModels;
 using Sudoku.Core.Model;
 using Sudoku.Core.Play;
+using Sudoku.Core.Techniques;
 
 namespace Sudoku.App.Controls;
 
 /// <summary>
 /// Custom-drawn 9x9 grid: clues, player entries, pencil marks, selection, peer shading,
-/// and conflict highlighting. Mouse clicks select a cell; keyboard input is handled by the window.
+/// conflict highlighting, and the active hint's evidence/conclusion highlights.
+/// Mouse clicks select a cell; keyboard input is handled by the window.
 /// </summary>
 public sealed class SudokuBoardView : FrameworkElement
 {
@@ -30,13 +32,27 @@ public sealed class SudokuBoardView : FrameworkElement
     private static readonly Brush SelectionBrush = FrozenBrush(0x25, 0x63, 0xEB);
     private static readonly Brush ConflictOutlineBrush = FrozenBrush(0xDC, 0x26, 0x26);
 
+    // Hint highlights: warm amber for the evidence, green for the conclusion.
+    private static readonly Brush HintEvidenceBackground = FrozenBrush(0xFE, 0xF3, 0xC7);
+    private static readonly Brush HintPlacementBackground = FrozenBrush(0xD1, 0xFA, 0xE5);
+    private static readonly Brush HintEliminationBackground = FrozenBrush(0xEC, 0xFD, 0xF5);
+    private static readonly Brush HintEvidenceChip = FrozenBrush(0xFD, 0xE6, 0x8A);
+    private static readonly Brush HintEvidenceText = FrozenBrush(0x92, 0x40, 0x0E);
+    private static readonly Brush HintFocusChip = FrozenBrush(0xA7, 0xF3, 0xD0);
+    private static readonly Brush HintFocusText = FrozenBrush(0x06, 0x5F, 0x46);
+    private static readonly Brush HintStrikeBrush = FrozenBrush(0x04, 0x78, 0x57);
+    private static readonly Brush HintFocusOutlineBrush = FrozenBrush(0x05, 0x96, 0x69);
+
     private static readonly Pen ThinGridPen = FrozenPen(ThinGridBrush, 1);
     private static readonly Pen ThickGridPen = FrozenPen(ThickGridBrush, 3);
     private static readonly Pen SelectionPen = FrozenPen(SelectionBrush, 2.5);
     private static readonly Pen ConflictOutlinePen = FrozenPen(ConflictOutlineBrush, 2);
+    private static readonly Pen HintFocusOutlinePen = FrozenPen(HintFocusOutlineBrush, 2);
+    private static readonly Pen HintStrikePen = FrozenPen(HintStrikeBrush, 1.8);
     private static readonly Typeface GivenTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     private static readonly Typeface EntryTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private static readonly Typeface PencilTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+    private static readonly Typeface PencilHighlightTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(
         nameof(ViewModel),
@@ -79,6 +95,8 @@ public sealed class SudokuBoardView : FrameworkElement
         int selectedValue = session.ValueAt(selected);
         IReadOnlyList<int> peers = Peers.Of(selected);
         IReadOnlySet<int> conflicts = session.ConflictCells;
+        TechniqueResult? hint = session.CurrentHint?.Step;
+        var hintLayer = new HintLayer(hint);
 
         for (int cell = 0; cell < Board.CellCount; cell++)
         {
@@ -96,6 +114,19 @@ public sealed class SudokuBoardView : FrameworkElement
             if (cell == selected)
             {
                 fill = SelectedBackground;
+            }
+
+            if (hintLayer.IsActive)
+            {
+                if (hintLayer.EvidenceCells[cell])
+                {
+                    fill = HintEvidenceBackground;
+                }
+
+                if (hintLayer.FocusCells[cell])
+                {
+                    fill = hintLayer.HasPlacements ? HintPlacementBackground : HintEliminationBackground;
+                }
             }
 
             if (conflicts.Contains(cell))
@@ -119,6 +150,8 @@ public sealed class SudokuBoardView : FrameworkElement
         double pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         double valueFontSize = Math.Max(10, metrics.CellSize * 0.54);
         double pencilFontSize = Math.Max(7, metrics.CellSize * 0.23);
+        double chipInset = Math.Max(1, metrics.CellSize * 0.025);
+        double chipRadius = Math.Max(2, metrics.CellSize * 0.06);
 
         for (int cell = 0; cell < Board.CellCount; cell++)
         {
@@ -135,18 +168,49 @@ public sealed class SudokuBoardView : FrameworkElement
             }
 
             CandidateSet marks = session.MarksAt(cell);
-            if (marks.IsEmpty)
+            ushort evidenceMask = hintLayer.EvidenceCandidates[cell];
+            ushort focusMask = hintLayer.FocusCandidates[cell];
+            ushort visible = (ushort)(marks.Mask | evidenceMask | focusMask);
+            if (visible == 0)
             {
                 continue;
             }
 
             double miniSize = area.Width / 3.0;
-            foreach (int digit in marks.Digits)
+            for (int digit = 1; digit <= 9; digit++)
             {
+                ushort bit = (ushort)(1 << (digit - 1));
+                if ((visible & bit) == 0)
+                {
+                    continue;
+                }
+
                 int miniCol = (digit - 1) % 3;
                 int miniRow = (digit - 1) / 3;
                 Rect miniArea = new(area.X + (miniCol * miniSize), area.Y + (miniRow * miniSize), miniSize, miniSize);
-                DrawCentered(drawingContext, digit.ToString(CultureInfo.InvariantCulture), PencilTypeface, pencilFontSize, PencilForeground, pixelsPerDip, miniArea);
+                string text = digit.ToString(CultureInfo.InvariantCulture);
+                if ((focusMask & bit) != 0)
+                {
+                    drawingContext.DrawRoundedRectangle(HintFocusChip, null, Inset(miniArea, chipInset), chipRadius, chipRadius);
+                    DrawCentered(drawingContext, text, PencilHighlightTypeface, pencilFontSize, HintFocusText, pixelsPerDip, miniArea);
+                    if ((hintLayer.StruckCandidates[cell] & bit) != 0)
+                    {
+                        double y = Math.Round(miniArea.Y + (miniArea.Height / 2)) + 0.5;
+                        drawingContext.DrawLine(
+                            HintStrikePen,
+                            new Point(miniArea.X + (miniSize * 0.18), y),
+                            new Point(miniArea.Right - (miniSize * 0.18), y));
+                    }
+                }
+                else if ((evidenceMask & bit) != 0)
+                {
+                    drawingContext.DrawRoundedRectangle(HintEvidenceChip, null, Inset(miniArea, chipInset), chipRadius, chipRadius);
+                    DrawCentered(drawingContext, text, PencilHighlightTypeface, pencilFontSize, HintEvidenceText, pixelsPerDip, miniArea);
+                }
+                else
+                {
+                    DrawCentered(drawingContext, text, PencilTypeface, pencilFontSize, PencilForeground, pixelsPerDip, miniArea);
+                }
             }
         }
 
@@ -155,6 +219,16 @@ public sealed class SudokuBoardView : FrameworkElement
             Rect area = metrics.CellRect(cell);
             Rect outline = new(area.X + 2.5, area.Y + 2.5, area.Width - 5, area.Height - 5);
             drawingContext.DrawRoundedRectangle(null, ConflictOutlinePen, outline, 3, 3);
+        }
+
+        if (hintLayer.HasPlacements && hint is not null)
+        {
+            foreach (int cell in hint.FocusCells)
+            {
+                Rect area = metrics.CellRect(cell);
+                Rect outline = new(area.X + 2, area.Y + 2, area.Width - 4, area.Height - 4);
+                drawingContext.DrawRoundedRectangle(null, HintFocusOutlinePen, outline, 3, 3);
+            }
         }
 
         Rect selectedArea = metrics.CellRect(selected);
@@ -197,6 +271,12 @@ public sealed class SudokuBoardView : FrameworkElement
         double y = area.Y + (area.Height / 2) + (fontSize * 0.35) - formatted.Baseline;
         drawingContext.DrawText(formatted, new Point(x, y));
     }
+
+    private static Rect Inset(Rect rect, double amount) => new(
+        rect.X + amount,
+        rect.Y + amount,
+        Math.Max(0, rect.Width - (2 * amount)),
+        Math.Max(0, rect.Height - (2 * amount)));
 
     private static void OnViewModelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -271,6 +351,59 @@ public sealed class SudokuBoardView : FrameworkElement
         var pen = new Pen(brush, thickness);
         pen.Freeze();
         return pen;
+    }
+
+    /// <summary>The hint's highlight sets, expanded into per-cell flags and candidate masks for fast drawing.</summary>
+    private sealed class HintLayer
+    {
+        public HintLayer(TechniqueResult? hint)
+        {
+            if (hint is null)
+            {
+                return;
+            }
+
+            IsActive = true;
+            HasPlacements = hint.Placements.Count > 0;
+            foreach (int cell in hint.HighlightCells)
+            {
+                EvidenceCells[cell] = true;
+            }
+
+            foreach (int cell in hint.FocusCells)
+            {
+                FocusCells[cell] = true;
+            }
+
+            foreach (CandidateRef candidate in hint.HighlightCandidates)
+            {
+                EvidenceCandidates[candidate.CellIndex] |= CandidateSet.OfDigit(candidate.Digit).Mask;
+            }
+
+            foreach (CandidateRef candidate in hint.FocusCandidates)
+            {
+                FocusCandidates[candidate.CellIndex] |= CandidateSet.OfDigit(candidate.Digit).Mask;
+            }
+
+            foreach (Elimination elimination in hint.Eliminations)
+            {
+                StruckCandidates[elimination.CellIndex] |= CandidateSet.OfDigit(elimination.Digit).Mask;
+            }
+        }
+
+        public bool IsActive { get; }
+
+        public bool HasPlacements { get; }
+
+        public bool[] EvidenceCells { get; } = new bool[Board.CellCount];
+
+        public bool[] FocusCells { get; } = new bool[Board.CellCount];
+
+        public ushort[] EvidenceCandidates { get; } = new ushort[Board.CellCount];
+
+        public ushort[] FocusCandidates { get; } = new ushort[Board.CellCount];
+
+        public ushort[] StruckCandidates { get; } = new ushort[Board.CellCount];
     }
 
     private readonly record struct BoardMetrics(double OriginX, double OriginY, double CellSize)

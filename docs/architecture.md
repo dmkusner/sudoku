@@ -21,7 +21,7 @@ Everything in Core must be buildable and testable without Windows.
 | `Sudoku.Core.Solving` | `ExactSolver` (backtracking, counts solutions up to 2), `LogicalSolver` (simplest-first human solving) |
 | `Sudoku.Core.Techniques` | `ITechnique`, `TechniqueResult`, `TechniqueCatalog`, `TechniqueTier`, individual techniques under `Steps/` |
 | `Sudoku.Core.Generation` | `PuzzleGenerator` (seeded, uniqueness-preserving), `DailySeed`, `Difficulty` / `DifficultyRater`, `GeneratedPuzzle`, `SeededRandom` |
-| `Sudoku.Core.Play` | `GameSession` — one game in progress: grid, clues vs player entries, pencil marks, selection, entry mode, undo/redo, on-demand validation |
+| `Sudoku.Core.Play` | `GameSession` — one game in progress: grid, clues vs player entries, pencil marks, selection, entry mode, undo/redo, on-demand validation, hints (`HintResult`), reveal (`RevealResult`) |
 
 ## Board model
 
@@ -129,6 +129,43 @@ The same shape will later drive hint display, chain highlighting, and coloring.
   the digit from the marks of its 20 peers; erasing a value does not restore those
   marks (undo does). In pencil mode a cell that already holds a value ignores
   digit input.
+
+## Hints and reveal (M4)
+
+- **GameSession hint API** — `RequestHint()` asks `LogicalSolver.FindNextStep` for the
+  simplest applicable step and puts it on display as `CurrentHint`. It returns a
+  `HintResult` whose `Availability` says what happened: `Available` (with the
+  `TechniqueResult` and its summary as the message), `NotInPlay` (manual entry),
+  `InvalidGrid` (duplicate digits), `AlreadySolved`, `NoSolution` (consistent grid
+  with no completion, so an entry must be wrong), or `NoTechnique` (the catalogue
+  has run out, e.g. on Expert puzzles). Asking for a hint never runs `Check`, never
+  touches validation state, and never changes the board or undo history. The hint
+  stays on display while the selection or entry mode changes and is cleared by any
+  edit, undo/redo, `Check`, `Restart`, `StartGame`, `StartManualEntry`, `ApplyHint`,
+  or `ClearHint`.
+- **Candidates for hint searches** — derived from the placed digits, ignoring the
+  player's own pencil marks. Eliminations made by applied hints are kept in a small
+  per-cell ledger in the session (part of the undo snapshots, cleared by `Restart`,
+  a new game, and `RevealSolution`), so successive hints build on earlier deductions
+  instead of re-deriving them and repeating the same elimination.
+- **ApplyHint()** — applies the displayed step as one undoable move: placements are
+  written as player entries (clearing that cell's marks and removing the digit from
+  peers' marks, exactly like manual entry) and eliminations remove the matching
+  pencil marks and are recorded in the ledger. The selection moves to the first
+  placement, if any. Applying a hint consumes it.
+- **RevealSolution()** — fills every empty cell from a valid completion found by
+  `ExactSolver` (player entries are kept as entries, clues stay clues), clears all
+  pencil marks and the ledger, and is undoable as one move. It refuses grids with
+  duplicates, no completion, or an already-complete grid; an underconstrained grid
+  is filled and the message notes that it has more than one solution.
+- **UI** — the top card of the side panel shows the active hint (technique name,
+  summary, explanation, and an **Apply step** button) or, when no hint is displayed,
+  the status message. The board draws the hint's evidence in amber (`HighlightCells`
+  / `HighlightCandidates`), the conclusion in green (`FocusCells` / `FocusCandidates`),
+  and elimination candidates as green struck-out chips; evidence and focus
+  candidates are drawn even in cells where the player has no pencil marks.
+  `H` asks for a hint, `Esc` dismisses it. **Reveal solution** asks for confirmation
+  when it would change the board.
 
 ## Environment notes
 

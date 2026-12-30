@@ -1,4 +1,6 @@
 using Sudoku.Core.Model;
+using Sudoku.Core.Solving;
+using Sudoku.Core.Techniques;
 using Sudoku.Core.Validation;
 
 namespace Sudoku.Core.Play;
@@ -30,9 +32,15 @@ public enum EntryMode
 /// </summary>
 public sealed class GameSession
 {
+    private static readonly LogicalSolver HintSolver = new();
+
     private readonly int[] _values = new int[Board.CellCount];
     private readonly bool[] _givens = new bool[Board.CellCount];
     private readonly ushort[] _marks = new ushort[Board.CellCount];
+
+    // Candidates ruled out by applied hints. Kept so later hint searches build on earlier
+    // deductions instead of recomputing them from scratch; part of undo/redo history.
+    private readonly ushort[] _eliminations = new ushort[Board.CellCount];
     private readonly List<Snapshot> _undo = [];
     private readonly List<Snapshot> _redo = [];
     private HashSet<int> _conflictCells = [];
@@ -75,6 +83,13 @@ public sealed class GameSession
 
     /// <summary>Cells taking part in a conflict reported by the last <see cref="Check"/>.</summary>
     public IReadOnlySet<int> ConflictCells => _conflictCells;
+
+    /// <summary>
+    /// The hint currently on display, or null. Only ever holds an available step; it is
+    /// cleared by any board change, by undo/redo, by <see cref="ApplyHint"/>, and by
+    /// <see cref="ClearHint"/>. Changing the selection or the entry mode keeps it.
+    /// </summary>
+    public HintResult? CurrentHint { get; private set; }
 
     public bool IsComplete
     {
@@ -124,6 +139,7 @@ public sealed class GameSession
         Array.Clear(_values);
         Array.Clear(_givens);
         Array.Clear(_marks);
+        Array.Clear(_eliminations);
         for (int cell = 0; cell < Board.CellCount; cell++)
         {
             int value = puzzle.ValueAt(cell);
@@ -137,7 +153,7 @@ public sealed class GameSession
         Phase = GamePhase.Playing;
         Mode = EntryMode.Value;
         ResetHistory();
-        ClearValidation();
+        ClearTransientState();
         SelectedCell = FindFirstEmptyCell() ?? 0;
     }
 
@@ -147,10 +163,11 @@ public sealed class GameSession
         Array.Clear(_values);
         Array.Clear(_givens);
         Array.Clear(_marks);
+        Array.Clear(_eliminations);
         Phase = GamePhase.EnteringPuzzle;
         Mode = EntryMode.Value;
         ResetHistory();
-        ClearValidation();
+        ClearTransientState();
         SelectedCell = 0;
     }
 
@@ -178,8 +195,9 @@ public sealed class GameSession
 
         Phase = GamePhase.Playing;
         Mode = EntryMode.Value;
+        Array.Clear(_eliminations);
         ResetHistory();
-        ClearValidation();
+        ClearTransientState();
         if (!IsEmpty(SelectedCell))
         {
             SelectedCell = FindFirstEmptyCell() ?? SelectedCell;
@@ -221,7 +239,7 @@ public sealed class GameSession
             _values[cell] = digit;
             _givens[cell] = true;
             _marks[cell] = 0;
-            ClearValidation();
+            ClearTransientState();
             return true;
         }
 
@@ -239,7 +257,7 @@ public sealed class GameSession
 
             PushUndo();
             _marks[cell] ^= CandidateSet.OfDigit(digit).Mask;
-            ClearValidation();
+            ClearTransientState();
             return true;
         }
 
@@ -257,7 +275,7 @@ public sealed class GameSession
             _marks[peer] &= (ushort)~bit;
         }
 
-        ClearValidation();
+        ClearTransientState();
         return true;
     }
 
@@ -280,7 +298,7 @@ public sealed class GameSession
             _values[cell] = 0;
             _givens[cell] = false;
             _marks[cell] = 0;
-            ClearValidation();
+            ClearTransientState();
             return true;
         }
 
@@ -294,7 +312,7 @@ public sealed class GameSession
             PushUndo();
             _values[cell] = 0;
             _marks[cell] = 0;
-            ClearValidation();
+            ClearTransientState();
             return true;
         }
 
@@ -302,7 +320,7 @@ public sealed class GameSession
         {
             PushUndo();
             _marks[cell] = 0;
-            ClearValidation();
+            ClearTransientState();
             return true;
         }
 
@@ -335,6 +353,7 @@ public sealed class GameSession
         }
 
         PushUndo();
+        Array.Clear(_eliminations);
         for (int cell = 0; cell < Board.CellCount; cell++)
         {
             if (!_givens[cell])
@@ -345,7 +364,7 @@ public sealed class GameSession
             _marks[cell] = 0;
         }
 
-        ClearValidation();
+        ClearTransientState();
         return true;
     }
 
@@ -360,7 +379,7 @@ public sealed class GameSession
         Snapshot previous = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
         Restore(previous);
-        ClearValidation();
+        ClearTransientState();
         return true;
     }
 
@@ -375,7 +394,7 @@ public sealed class GameSession
         Snapshot next = _redo[^1];
         _redo.RemoveAt(_redo.Count - 1);
         Restore(next);
-        ClearValidation();
+        ClearTransientState();
         return true;
     }
 
@@ -390,10 +409,193 @@ public sealed class GameSession
         return report;
     }
 
+    /// <summary>
+    /// Finds the simplest next step and puts it on display (<see cref="CurrentHint"/>).
+    /// Candidates for the search are derived from the placed digits minus the
+    /// eliminations of hints already applied; the player's own pencil marks are not
+    /// consulted. When no step is available nothing is put on display and the returned
+    /// result explains why.
+    /// </summary>
+    public HintResult RequestHint()
+    {
+        if (Phase != GamePhase.Playing)
+        {
+            CurrentHint = null;
+            return new HintResult(
+                HintAvailability.NotInPlay,
+                null,
+                "Finish entering the puzzle and start solving before asking for a hint.");
+        }
+
+        Board board = BuildBoard();
+        if (!ConsistencyChecker.Check(board).IsConsistent)
+        {
+            CurrentHint = null;
+            return new HintResult(
+                HintAvailability.InvalidGrid,
+                null,
+                "The grid has duplicate digits. Use Check for mistakes to find them, then fix them before asking for a hint.");
+        }
+
+        if (board.IsComplete())
+        {
+            CurrentHint = null;
+            return new HintResult(HintAvailability.AlreadySolved, null, "The puzzle is already solved - nothing left to hint.");
+        }
+
+        if (ExactSolver.Solve(board).Count == SolutionCount.None)
+        {
+            CurrentHint = null;
+            return new HintResult(
+                HintAvailability.NoSolution,
+                null,
+                "No valid solution can be reached from this grid, so some entries must be wrong. Undo recent entries or use Check for mistakes.");
+        }
+
+        TechniqueResult? step = HintSolver.FindNextStep(BuildHintBoard());
+        if (step is null)
+        {
+            CurrentHint = null;
+            return new HintResult(
+                HintAvailability.NoTechnique,
+                null,
+                "No technique in the current hint catalogue applies here. This position needs a more advanced technique than the app knows yet.");
+        }
+
+        CurrentHint = new HintResult(HintAvailability.Available, step, step.Summary);
+        return CurrentHint;
+    }
+
+    /// <summary>Removes the hint on display, if any. Does not touch the board or history.</summary>
+    public void ClearHint() => CurrentHint = null;
+
+    /// <summary>
+    /// Applies the hint on display as a single undoable move: placements are written to
+    /// the grid (clearing the digit from peers' pencil marks, as manual entry does) and
+    /// eliminations remove the eliminated candidates from the affected pencil marks.
+    /// The selection moves to the first placement, if the step places anything. Returns
+    /// false when there is no hint on display (or manual entry is in progress).
+    /// </summary>
+    public bool ApplyHint()
+    {
+        if (Phase != GamePhase.Playing || CurrentHint is not { Step: { HasEffect: true } step })
+        {
+            return false;
+        }
+
+        PushUndo();
+        foreach (Placement placement in step.Placements)
+        {
+            int cell = placement.CellIndex;
+            if (_values[cell] != 0)
+            {
+                continue;
+            }
+
+            _values[cell] = placement.Digit;
+            _marks[cell] = 0;
+            ushort bit = CandidateSet.OfDigit(placement.Digit).Mask;
+            foreach (int peer in Peers.Of(cell))
+            {
+                _marks[peer] &= (ushort)~bit;
+            }
+        }
+
+        foreach (Elimination elimination in step.Eliminations)
+        {
+            if (_values[elimination.CellIndex] == 0)
+            {
+                ushort bit = CandidateSet.OfDigit(elimination.Digit).Mask;
+                _marks[elimination.CellIndex] &= (ushort)~bit;
+                _eliminations[elimination.CellIndex] |= bit;
+            }
+        }
+
+        if (step.Placements.Count > 0)
+        {
+            SelectedCell = step.Placements[0].CellIndex;
+        }
+
+        ClearTransientState();
+        return true;
+    }
+
+    /// <summary>
+    /// Fills every empty cell from a valid completion of the current grid, as one
+    /// undoable move. Works from the grid as it stands (player entries are kept), refuses
+    /// grids with duplicate digits or no completion, and clears all pencil marks, the
+    /// current hint, and any validation result. The revealed digits are player entries,
+    /// not clues.
+    /// </summary>
+    public RevealResult RevealSolution()
+    {
+        if (Phase != GamePhase.Playing)
+        {
+            return new RevealResult(RevealStatus.NotInPlay, "Finish entering the puzzle and start solving before revealing the solution.");
+        }
+
+        Board board = BuildBoard();
+        if (!ConsistencyChecker.Check(board).IsConsistent)
+        {
+            return new RevealResult(RevealStatus.InvalidGrid, "The grid has duplicate digits. Use Check for mistakes to find them, then fix them before revealing the solution.");
+        }
+
+        if (board.IsComplete())
+        {
+            return new RevealResult(RevealStatus.AlreadySolved, "The puzzle is already solved.");
+        }
+
+        SolveResult solved = ExactSolver.Solve(board);
+        if (solved.Count == SolutionCount.None || solved.Solution is null)
+        {
+            return new RevealResult(RevealStatus.NoSolution, "No valid solution can be reached from this grid, so some entries must be wrong. Undo recent entries or use Check for mistakes.");
+        }
+
+        PushUndo();
+        Array.Clear(_eliminations);
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            _marks[cell] = 0;
+            if (_values[cell] == 0)
+            {
+                _values[cell] = solved.Solution.ValueAt(cell);
+            }
+        }
+
+        ClearTransientState();
+        return solved.Count == SolutionCount.Multiple
+            ? new RevealResult(RevealStatus.Revealed, "Solution revealed - note that this grid has more than one solution. Undo brings your grid back.")
+            : new RevealResult(RevealStatus.Revealed, "Solution revealed. Undo brings your grid back.");
+    }
+
     private bool MarkedOrFilledByPlayer(int cell) =>
         _marks[cell] != 0 || (!_givens[cell] && _values[cell] != 0);
 
     private Board BuildBoard() => Board.FromValues(_values);
+
+    /// <summary>The board hint searches run on: candidates from the placed digits minus eliminations of applied hints.</summary>
+    private Board BuildHintBoard()
+    {
+        Board board = BuildBoard();
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            ushort eliminated = _eliminations[cell];
+            if (eliminated == 0)
+            {
+                continue;
+            }
+
+            for (int digit = 1; digit <= 9; digit++)
+            {
+                if ((eliminated & (1 << (digit - 1))) != 0)
+                {
+                    board.EliminateCandidate(cell, digit);
+                }
+            }
+        }
+
+        return board;
+    }
 
     private int? FindFirstEmptyCell()
     {
@@ -408,14 +610,18 @@ public sealed class GameSession
         return null;
     }
 
-    private Snapshot Capture() =>
-        new((int[])_values.Clone(), (bool[])_givens.Clone(), (ushort[])_marks.Clone());
+    private Snapshot Capture() => new(
+        (int[])_values.Clone(),
+        (bool[])_givens.Clone(),
+        (ushort[])_marks.Clone(),
+        (ushort[])_eliminations.Clone());
 
     private void Restore(Snapshot snapshot)
     {
         Array.Copy(snapshot.Values, _values, Board.CellCount);
         Array.Copy(snapshot.Givens, _givens, Board.CellCount);
         Array.Copy(snapshot.Marks, _marks, Board.CellCount);
+        Array.Copy(snapshot.Eliminations, _eliminations, Board.CellCount);
     }
 
     private void PushUndo()
@@ -442,6 +648,12 @@ public sealed class GameSession
         _conflictCells.Clear();
     }
 
+    private void ClearTransientState()
+    {
+        ClearValidation();
+        ClearHint();
+    }
+
     private static void ValidateCellIndex(int cellIndex)
     {
         if (cellIndex is < 0 or >= Board.CellCount)
@@ -450,5 +662,5 @@ public sealed class GameSession
         }
     }
 
-    private sealed record Snapshot(int[] Values, bool[] Givens, ushort[] Marks);
+    private sealed record Snapshot(int[] Values, bool[] Givens, ushort[] Marks, ushort[] Eliminations);
 }

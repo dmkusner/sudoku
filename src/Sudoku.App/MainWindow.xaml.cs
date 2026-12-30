@@ -17,6 +17,28 @@ public partial class MainWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e) => Focus();
 
+    private void OnRevealClick(object sender, RoutedEventArgs e)
+    {
+        // Only ask for confirmation when revealing would actually do something.
+        bool needsConfirmation = !_viewModel.IsEnteringPuzzle && !_viewModel.Session.IsComplete;
+        if (needsConfirmation)
+        {
+            MessageBoxResult answer = MessageBox.Show(
+                this,
+                "Fill in the full solution? You can undo this.",
+                "Reveal solution",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No);
+            if (answer != MessageBoxResult.Yes)
+            {
+                return;
+            }
+        }
+
+        _viewModel.Execute(_viewModel.RevealCommand);
+    }
+
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         bool control = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
@@ -56,6 +78,14 @@ public partial class MainWindow : Window
                 break;
             case Key.P:
                 _viewModel.Execute(_viewModel.TogglePencilCommand);
+                e.Handled = true;
+                break;
+            case Key.H:
+                _viewModel.Execute(_viewModel.HintCommand);
+                e.Handled = true;
+                break;
+            case Key.Escape:
+                _viewModel.DismissHint();
                 e.Handled = true;
                 break;
             case Key.Left:

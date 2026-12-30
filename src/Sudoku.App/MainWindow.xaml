@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:Sudoku.App.Controls"
         Title="Sudoku"
-        Width="1080"
-        Height="860"
-        MinWidth="840"
-        MinHeight="620"
+        Width="1120"
+        Height="960"
+        MinWidth="880"
+        MinHeight="640"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBackgroundBrush}"
         FontFamily="Segoe UI"
@@ -18,7 +18,7 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" MinWidth="420"/>
             <ColumnDefinition Width="24"/>
-            <ColumnDefinition Width="330"/>
+            <ColumnDefinition Width="350"/>
         </Grid.ColumnDefinitions>
 
         <Border Grid.Column="0" Style="{StaticResource Card}" Padding="10">
@@ -28,7 +28,7 @@
         <Border Grid.Column="2" Style="{StaticResource Card}">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <TextBlock Text="Sudoku" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
                         <TextBlock Text="Logic-first puzzle trainer"
                                    FontSize="12"
@@ -36,6 +36,81 @@
                                    VerticalAlignment="Bottom"
                                    Margin="10,0,0,4"/>
                     </StackPanel>
+
+                    <!-- One card below the title: the active hint when there is one, otherwise the status message. -->
+                    <Border CornerRadius="10"
+                            Padding="11,9"
+                            BorderThickness="1"
+                            Margin="0,0,0,10"
+                            Visibility="{Binding IsMessageCardVisible, Converter={StaticResource BoolToVisibility}}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#FFEFF6FF"/>
+                                <Setter Property="BorderBrush" Value="#FFBFDBFE"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusTone}" Value="Success">
+                                        <Setter Property="Background" Value="#FFECFDF5"/>
+                                        <Setter Property="BorderBrush" Value="#FFA7F3D0"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusTone}" Value="Error">
+                                        <Setter Property="Background" Value="#FFFEF2F2"/>
+                                        <Setter Property="BorderBrush" Value="#FFFECACA"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HasActiveHint}" Value="True">
+                                        <Setter Property="Background" Value="#FFEEF2FF"/>
+                                        <Setter Property="BorderBrush" Value="#FFC7D2FE"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <StackPanel Visibility="{Binding HasActiveHint, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding HintHeading}"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="#FF4338CA"/>
+                                <TextBlock Text="{Binding HintSummary}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="#FF1E1B4B"
+                                           TextWrapping="Wrap"
+                                           Margin="0,2,0,0"/>
+                                <TextBlock Text="{Binding HintExplanation}"
+                                           FontSize="12.5"
+                                           Foreground="#FF312E81"
+                                           TextWrapping="Wrap"
+                                           LineHeight="17"
+                                           Margin="0,4,0,0"/>
+                                <Button Content="Apply step"
+                                        Command="{Binding ApplyHintCommand}"
+                                        Style="{StaticResource AccentButton}"
+                                        HorizontalAlignment="Left"
+                                        Padding="14,6"
+                                        FontSize="13"
+                                        Margin="0,8,0,0"
+                                        ToolTip="Play this step for me. Undo takes it back."/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding StatusMessage}"
+                                       TextWrapping="Wrap"
+                                       FontSize="13"
+                                       LineHeight="19"
+                                       Visibility="{Binding IsStatusVisible, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#FF1E40AF"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding StatusTone}" Value="Success">
+                                                <Setter Property="Foreground" Value="#FF047857"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding StatusTone}" Value="Error">
+                                                <Setter Property="Foreground" Value="#FFB91C1C"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
 
                     <TextBlock Text="NEW GAME" Style="{StaticResource SectionHeader}"/>
                     <ListBox x:Name="DifficultyList"
@@ -63,10 +138,10 @@
                                FontSize="12"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                TextWrapping="Wrap"
-                               Margin="2,6,0,8"/>
+                               Margin="2,5,0,7"/>
                     <Button Content="New game" Command="{Binding NewGameCommand}" Style="{StaticResource AccentButton}"/>
 
-                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,10,0,10"/>
+                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
 
                     <TextBlock Text="MANUAL ENTRY" Style="{StaticResource SectionHeader}"/>
                     <Grid>
@@ -87,7 +162,7 @@
                                 Visibility="{Binding IsEnteringPuzzle, Converter={StaticResource BoolToVisibility}}"/>
                     </Grid>
 
-                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,10,0,10"/>
+                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
 
                     <TextBlock Text="INPUT" Style="{StaticResource SectionHeader}"/>
                     <Grid>
@@ -111,7 +186,7 @@
                                FontSize="12"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                TextWrapping="Wrap"
-                               Margin="2,6,0,6"/>
+                               Margin="2,4,0,4"/>
 
                     <UniformGrid Columns="3">
                         <Button Content="1" Command="{Binding DigitCommand}" CommandParameter="1" Style="{StaticResource PadButton}"/>
@@ -125,7 +200,7 @@
                         <Button Content="9" Command="{Binding DigitCommand}" CommandParameter="9" Style="{StaticResource PadButton}"/>
                     </UniformGrid>
 
-                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,10,0,10"/>
+                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
 
                     <TextBlock Text="ACTIONS" Style="{StaticResource SectionHeader}"/>
                     <Grid>
@@ -147,56 +222,43 @@
                                 FontWeight="SemiBold"
                                 ToolTip="Look for duplicate digits in any row, column, or box."/>
                     </Grid>
-                    <Button Content="Clear entries"
-                            Command="{Binding RestartCommand}"
-                            Style="{StaticResource BaseButton}"
-                            Margin="0,8,0,0"
-                            ToolTip="Clear your entries and pencil marks; the clues stay."/>
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0"
+                                Content="Hint  (H)"
+                                Command="{Binding HintCommand}"
+                                Style="{StaticResource AccentButton}"
+                                Padding="12,8"
+                                FontSize="13"
+                                ToolTip="Suggest the simplest next step (H)"/>
+                        <Button Grid.Column="2"
+                                Content="Clear entries"
+                                Command="{Binding RestartCommand}"
+                                Style="{StaticResource BaseButton}"
+                                Padding="6,8"
+                                FontSize="13"
+                                ToolTip="Clear your entries and pencil marks; the clues stay."/>
+                        <Button Grid.Column="4"
+                                Content="Reveal solution"
+                                Click="OnRevealClick"
+                                Style="{StaticResource BaseButton}"
+                                Padding="6,8"
+                                FontSize="13"
+                                ToolTip="Fill in the full solution. Can be undone."/>
+                    </Grid>
 
-                    <Border CornerRadius="10" Padding="10,8" BorderThickness="1" Margin="0,10,0,0">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Background" Value="#FFEFF6FF"/>
-                                <Setter Property="BorderBrush" Value="#FFBFDBFE"/>
-                                <Setter Property="Visibility" Value="Visible"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding StatusMessage}" Value="">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding StatusTone}" Value="Success">
-                                        <Setter Property="Background" Value="#FFECFDF5"/>
-                                        <Setter Property="BorderBrush" Value="#FFA7F3D0"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding StatusTone}" Value="Error">
-                                        <Setter Property="Background" Value="#FFFEF2F2"/>
-                                        <Setter Property="BorderBrush" Value="#FFFECACA"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="13" LineHeight="19">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="#FF1E40AF"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding StatusTone}" Value="Success">
-                                            <Setter Property="Foreground" Value="#FF047857"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding StatusTone}" Value="Error">
-                                            <Setter Property="Foreground" Value="#FFB91C1C"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Border>
-
-                    <TextBlock Margin="0,10,0,0"
+                    <TextBlock Margin="0,8,0,0"
                                FontSize="11"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                TextWrapping="Wrap"
                                LineHeight="16"
-                               Text="Arrows move · 1–9 enter · P pencil · Del erases&#x0a;Ctrl+Z undo · Ctrl+Y redo"/>
+                               Text="Arrows move · 1–9 enter · P pencil · Del erases&#x0a;H hint · Esc dismiss · Ctrl+Z undo · Ctrl+Y redo"/>
                 </StackPanel>
             </ScrollViewer>
         </Border>

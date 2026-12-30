@@ -57,7 +57,7 @@ Reference material:
 | **M1** *(done)* | Logic core walking skeleton: board model, parsing, consistency checker, exact solver, technique framework, naked/hidden singles, logical solver, tests |
 | **M2** *(done)* | Seeded generator (uniqueness-preserving) + difficulty rating + intersections and subsets |
 | **M3** *(done)* | WPF shell: custom-drawn board, manual entry, pencil marks, validation on demand, undo/redo |
-| **M4** | Hint UI: simplest-first next step, explanations, highlights, apply step, reveal solution |
+| **M4** *(done)* | Hint UI: simplest-first next step, explanations, highlights, apply step, reveal solution |
 | **M5** | Coloring tools (cell + candidate palette) integrated with hint highlights |
 | **M6** | Full technique catalogue through fish, wings, chains, forcing nets; 9-level calibration |
 | **M7** | Daily puzzles, archive, saved games, statistics/streaks |

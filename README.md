@@ -10,16 +10,18 @@ See [docs/product.md](docs/product.md) for the vision and roadmap,
 
 ## Status
 
-Milestones **M1–M3 — logic core, generation, and playable WPF shell**:
+Milestones **M1–M4 — logic core, generation, playable WPF shell, and hint UI**:
 puzzle parsing, consistency checking, exact solver, simplest-first logical solver,
 techniques from Naked/Hidden Singles through Locked Candidates and naked/hidden
 pairs, triples, and quads, a technique-based difficulty rater, a deterministic
 seeded puzzle generator with daily-puzzle seeds, and a desktop app with a
 custom-drawn board, generated puzzles in four provisional difficulty bands, manual
-puzzle entry, pencil marks, on-demand mistake checking, and undo/redo.
+puzzle entry, pencil marks, on-demand mistake checking, undo/redo, and hints: the
+simplest next step with a plain-English explanation, evidence/conclusion highlights
+on the board, an undoable **Apply step**, and an undoable **Reveal solution**.
 
-Hints, coloring, the full nine-level ladder, daily puzzles/archive, and tutorials
-arrive in later milestones.
+Coloring, the full nine-level ladder, daily puzzles/archive, and tutorials arrive
+in later milestones.
 
 ## Layout
 
@@ -48,10 +50,14 @@ Run the app (Windows only, since it is WPF):
 
 Controls: arrow keys move the selection; `1`–`9` enter a digit (value or pencil mark
 depending on the mode); `P` toggles pencil marks; `Delete` / `Backspace` / `0` erase;
-`Ctrl+Z` undo, `Ctrl+Y` redo. The side panel has the same actions as buttons, plus
-`Check for mistakes` (duplicate-digit check on demand), `New game`, `Enter a puzzle by
-hand`, and `Clear entries`. Filled player values are blue, clues are dark, pencil
-marks are small grey digits, and conflicts found by a check are highlighted red.
+`H` asks for a hint, `Esc` dismisses it; `Ctrl+Z` undo, `Ctrl+Y` redo. The side panel
+has the same actions as buttons, plus `Check for mistakes` (duplicate-digit check on
+demand), `New game`, `Enter a puzzle by hand`, `Clear entries`, and `Reveal solution`.
+Filled player values are blue, clues are dark, pencil marks are small grey digits,
+and conflicts found by a check are highlighted red. A hint is explained in the card
+at the top of the panel and drawn on the board: amber marks the evidence, green marks
+the conclusion, and eliminated candidates appear as struck-out green chips; **Apply
+step** plays the hint as one undoable move.
 
 Demo the human-style solving trace (step-by-step explanations):
 
