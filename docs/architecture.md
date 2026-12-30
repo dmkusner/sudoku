@@ -5,7 +5,7 @@
 | Project | Target | Purpose |
 |---|---|---|
 | `src/Sudoku.Core` | `net10.0` | Puzzle model, parsing, validation, solvers, techniques, generation. **No UI dependencies.** |
-| `src/Sudoku.App` | `net10.0-windows`, WPF | Desktop UI. Talks to `Sudoku.Core` through view models. (Shell only until M3.) |
+| `src/Sudoku.App` | `net10.0-windows`, WPF | Desktop UI: custom-drawn board, view model, keyboard/mouse input. Talks to `Sudoku.Core` through `GameSession`. |
 | `tests/Sudoku.Core.Tests` | `net10.0`, xUnit | Unit tests for the core. |
 
 Dependency rule: `Sudoku.App` → `Sudoku.Core`; `Sudoku.Core` references nothing.
@@ -21,6 +21,7 @@ Everything in Core must be buildable and testable without Windows.
 | `Sudoku.Core.Solving` | `ExactSolver` (backtracking, counts solutions up to 2), `LogicalSolver` (simplest-first human solving) |
 | `Sudoku.Core.Techniques` | `ITechnique`, `TechniqueResult`, `TechniqueCatalog`, `TechniqueTier`, individual techniques under `Steps/` |
 | `Sudoku.Core.Generation` | `PuzzleGenerator` (seeded, uniqueness-preserving), `DailySeed`, `Difficulty` / `DifficultyRater`, `GeneratedPuzzle`, `SeededRandom` |
+| `Sudoku.Core.Play` | `GameSession` — one game in progress: grid, clues vs player entries, pencil marks, selection, entry mode, undo/redo, on-demand validation |
 
 ## Board model
 
@@ -92,6 +93,42 @@ The same shape will later drive hint display, chain highlighting, and coloring.
   difficulty)` passes the date and `(int)difficulty` as the level. Offline,
   reproducible, identical for everyone; the hash values are pinned by tests so
   every player's daily puzzle stays stable across releases.
+
+## Desktop app (M3)
+
+- **GameSession** (`Sudoku.Core.Play`) holds all gameplay state and rules with no
+  UI dependencies, so it is unit-tested in the platform-neutral test project. It
+  keeps per-cell values, a "given" flag, pencil marks, selection, and entry mode
+  (`Value` or `PencilMark`). It has two phases: `Playing` (given clues are locked)
+  and `EnteringPuzzle` (manual entry: typed digits become clues; `TryStartSolving`
+  refuses a grid with duplicate clues, reporting the conflicts and staying in entry
+  mode). Every board-changing action pushes a snapshot onto the undo stack and
+  clears the redo stack; selection and mode are not part of the history.
+  `Check()` runs `ConsistencyChecker` and records the last report and the
+  conflicting cells; any edit, undo, or redo clears that result so stale highlights
+  never linger. Validation is strictly on demand — conflicts are shown only after
+  `Check` or a refused `TryStartSolving`, never while typing.
+- **View model** (`Sudoku.App.ViewModels.MainViewModel`) wraps a `GameSession` and
+  exposes commands and display state (difficulty selection, status message and
+  tone, mode hints, `CanExecute` wiring for undo/redo/pencil/clear/start). New
+  games come from `PuzzleGenerator.Generate` with a random seed at the selected
+  provisional difficulty band. `BoardChanged` is raised after every change so the
+  board control repaints. In manual entry, entering a clue advances the selection
+  to the next cell.
+- **Board control** (`Sudoku.App.Controls.SudokuBoardView`) is a custom-drawn
+  `FrameworkElement`: cells, thick box separators, clues (dark semibold), player
+  values (blue), 3×3 pencil marks, peer shading, same-digit highlighting, the
+  selection outline, and red conflict fill/outline. It measures itself to a square
+  centred in the available space and maps mouse clicks to cell indices.
+- **Input** — arrow keys move the selection, `1`–`9` (top row or numpad) enter a
+  digit according to the mode, `P` toggles pencil marks, `Del` / `Backspace` / `0`
+  erase (value first, then marks; clues are never erased during play), `Ctrl+Z` /
+  `Ctrl+Y` (or `Ctrl+Shift+Z`) undo/redo. The right-hand panel mirrors these with
+  buttons so everything is reachable by mouse.
+- **Pencil mark behaviour** — placing a value clears that cell's marks and removes
+  the digit from the marks of its 20 peers; erasing a value does not restore those
+  marks (undo does). In pencil mode a cell that already holds a value ignores
+  digit input.
 
 ## Environment notes
 

@@ -10,18 +10,23 @@ See [docs/product.md](docs/product.md) for the vision and roadmap,
 
 ## Status
 
-Milestones **M1–M2 — logic core and generation**: puzzle parsing, consistency
-checking, exact solver, simplest-first logical solver, techniques from Naked/Hidden
-Singles through Locked Candidates and naked/hidden pairs, triples, and quads, a
-technique-based difficulty rater, and a deterministic seeded puzzle generator with
-daily-puzzle seeds. The WPF app project exists as an empty shell; the UI arrives in M3.
+Milestones **M1–M3 — logic core, generation, and playable WPF shell**:
+puzzle parsing, consistency checking, exact solver, simplest-first logical solver,
+techniques from Naked/Hidden Singles through Locked Candidates and naked/hidden
+pairs, triples, and quads, a technique-based difficulty rater, a deterministic
+seeded puzzle generator with daily-puzzle seeds, and a desktop app with a
+custom-drawn board, generated puzzles in four provisional difficulty bands, manual
+puzzle entry, pencil marks, on-demand mistake checking, and undo/redo.
+
+Hints, coloring, the full nine-level ladder, daily puzzles/archive, and tutorials
+arrive in later milestones.
 
 ## Layout
 
 ```
-src/Sudoku.Core     engine: model, parsing, validation, solving, techniques (no UI)
-src/Sudoku.App      WPF desktop app (shell)
-tests/Sudoku.Core.Tests   xUnit tests
+src/Sudoku.Core     engine: model, parsing, validation, solving, techniques, generation, play session (no UI)
+src/Sudoku.App      WPF desktop app: custom-drawn board, view model, main window
+tests/Sudoku.Core.Tests   xUnit tests (Core incl. GameSession)
 docs/               product vision, architecture, technique catalogue
 ```
 
@@ -34,6 +39,19 @@ Requires the .NET 10 SDK. This machine has it per-user at `C:\Users\Owner\.dotne
 & "$env:USERPROFILE\.dotnet\dotnet.exe" build Sudoku.sln
 & "$env:USERPROFILE\.dotnet\dotnet.exe" test tests/Sudoku.Core.Tests
 ```
+
+Run the app (Windows only, since it is WPF):
+
+```powershell
+& "$env:USERPROFILE\.dotnet\dotnet.exe" run --project src/Sudoku.App
+```
+
+Controls: arrow keys move the selection; `1`–`9` enter a digit (value or pencil mark
+depending on the mode); `P` toggles pencil marks; `Delete` / `Backspace` / `0` erase;
+`Ctrl+Z` undo, `Ctrl+Y` redo. The side panel has the same actions as buttons, plus
+`Check for mistakes` (duplicate-digit check on demand), `New game`, `Enter a puzzle by
+hand`, and `Clear entries`. Filled player values are blue, clues are dark, pencil
+marks are small grey digits, and conflicts found by a check are highlighted red.
 
 Demo the human-style solving trace (step-by-step explanations):
 
