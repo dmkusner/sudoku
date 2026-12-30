@@ -1,0 +1,97 @@
+namespace Sudoku.Core.Tests;
+
+/// <summary>Curated puzzle strings and boards used across the tests.</summary>
+internal static class TestPuzzles
+{
+    private static string Rows(params string[] rows) => string.Concat(rows);
+
+    /// <summary>The well-known Project Euler Problem 96 example puzzle.</summary>
+    public static readonly string Classic = Rows(
+        "53..7....",
+        "6..195...",
+        ".98....6.",
+        "8...6...3",
+        "4..8.3..1",
+        "7...2...6",
+        ".6....28.",
+        "...419..5",
+        "....8..79");
+
+    public static readonly string ClassicSolution = Rows(
+        "534678912",
+        "672195348",
+        "198342567",
+        "859761423",
+        "426853791",
+        "713924856",
+        "961537284",
+        "287419635",
+        "345286179");
+
+    /// <summary>The classic solution with all of row 1 blanked: every blank is a naked single.</summary>
+    public static readonly string Row1Blanked = Rows(
+        ".........",
+        "672195348",
+        "198342567",
+        "859761423",
+        "426853791",
+        "713924856",
+        "961537284",
+        "287419635",
+        "345286179");
+
+    /// <summary>
+    /// The 7s of the classic solution except the one in r3c9. The only house with a
+    /// single spot for a digit is row 3, where 7 fits only in r3c9 (a hidden single;
+    /// no cell has a single candidate).
+    /// </summary>
+    public static readonly string SevensHiddenSingle = Rows(
+        "....7....",
+        ".7.......",
+        ".........",
+        "...7.....",
+        "......7..",
+        "7........",
+        ".....7...",
+        "..7......",
+        ".......7.");
+
+    /// <summary>Only one given: hugely underconstrained, many solutions.</summary>
+    public static readonly string SingleGiven = Rows(
+        "5........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........");
+
+    /// <summary>r1c1 and r1c2 are both 1: a row conflict and a box conflict, no column conflict.</summary>
+    public static readonly string RowConflict = Rows(
+        "11.......",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........");
+
+    /// <summary>
+    /// Row 1 can only be completed with 9 in r1c9, but column 9 already has 9 in r2c9.
+    /// No digit is duplicated, so the board is consistent, yet it has no solution.
+    /// </summary>
+    public static readonly string UnsolvableConsistent = Rows(
+        "12345678.",
+        "........9",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........");
+}
