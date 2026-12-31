@@ -18,7 +18,7 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" MinWidth="420"/>
             <ColumnDefinition Width="24"/>
-            <ColumnDefinition Width="350"/>
+            <ColumnDefinition Width="400"/>
         </Grid.ColumnDefinitions>
 
         <Border Grid.Column="0" Style="{StaticResource Card}" Padding="10">
@@ -256,11 +256,11 @@
                     <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
 
                     <TextBlock Text="COLORING TOOLS" Style="{StaticResource SectionHeader}"/>
-                    <UniformGrid Columns="3">
-                        <Button Content="Cell highlight (C)" Command="{Binding HighlightSelectedCommand}" ToolTip="Highlight the selected cell."/>
-                        <Button Content="Step highlight (S)" Command="{Binding HighlightStepCommand}" ToolTip="Highlight the cells in the current hint step." IsEnabled="{Binding IsHighlightingAvailable}"/>
-                        <Button Content="Conflict highlight (M)" Command="{Binding HighlightConflictCommand}" ToolTip="Highlight conflicting cells from last check."/>
-                    </UniformGrid>
+                    <WrapPanel Orientation="Horizontal" Margin="0,4">
+                        <Button Content="Cell highlight (C)" Command="{Binding HighlightSelectedCommand}" ToolTip="Highlight the selected cell." Width="Auto"/>
+                        <Button Content="Step highlight (S)" Command="{Binding HighlightStepCommand}" ToolTip="Highlight the cells in the current hint step." IsEnabled="{Binding IsHighlightingAvailable}" Margin="4,0,0,0"/>
+                        <Button Content="Conflict highlight (M)" Command="{Binding HighlightConflictCommand}" ToolTip="Highlight conflicting cells from last check." Margin="4,0,0,0"/>
+                    </WrapPanel>
 
                     <TextBlock Margin="0,8,0,0"
                                FontSize="11"

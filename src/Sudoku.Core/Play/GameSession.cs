@@ -31,6 +31,7 @@ public enum EntryMode
 /// No UI dependencies, so the whole rules layer is unit-testable.
 /// </summary>
 public sealed class GameSession
+ 
 {
     private static readonly LogicalSolver HintSolver = new();
 
@@ -39,8 +40,8 @@ public sealed class GameSession
     private readonly ushort[] _marks = new ushort[Board.CellCount];
 
     // Cell background colors for inference chains (0xff808080 by default for uncolored)
-    private readonly byte[] _cellColors = [.. Array.ConvertAll(new byte[Board.CellCount], _ => 0xff808080)];
-    private byte _selectedCellColor { get; set; } = 0xff2563eb;
+    private readonly uint[] _cellColors = [.. Array.ConvertAll(new uint[Board.CellCount], _ => 0xff808080u)];
+    private uint _selectedCellColor { get; set; } = 0xff2563eb;
 
     // Candidates ruled out by applied hints. Kept so later hint searches build on earlier
     // deductions instead of recomputing them from scratch; part of undo/redo history.
@@ -92,7 +93,7 @@ public sealed class GameSession
     public IReadOnlySet<int> ConflictCells => _conflictCells;
 
     /// <summary>Current coloring state, or null when no color is being used.</summary>
-    public ColoringState? Coloring => _coloring;
+    public ColoringState? Coloring { get => _coloring; set => _coloring = value; }
 
     /// <summary>True if some cells are being highlighted for coloring.</summary>
     public bool IsHighlighted => _coloring is not null;
@@ -136,7 +137,7 @@ public sealed class GameSession
     }
 
     /// <summary>The player-applied background color for a cell (or default if uncolored).&gt;/summary&gt;
-    public byte CellColorAt(int cellIndex)
+    public uint CellColorAt(int cellIndex)
     {
         ValidateCellIndex(cellIndex);
         return _cellColors[cellIndex];
@@ -540,6 +541,15 @@ public sealed class GameSession
         return true;
     }
 
+    /// <summary>Validates that a cell index is within bounds.</summary>
+    private void ValidateCellIndex(int cell)
+    {
+        if (cell < 0 || cell >= Board.CellCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(cell));
+        }
+    }
+
     /// <summary>
     /// Fills every empty cell from a valid completion of the current grid, as one
     /// undoable move. Works from the grid as it stands (player entries are kept), refuses
@@ -675,54 +685,322 @@ public sealed class GameSession
         ResetColoring();
     }
 
-    /// <summary>Cleans up temporary state after a board change.</summary>
-    public void ResetColoring()
+    /// <summary>Color pairs for highlighting groups (each pair defines two alternating colors).</summary>
+    private static readonly IReadOnlyList<(uint Background, uint Foreground)> _staticCollection = new[]
     {
-        _coloring = null;
+        ((uint)0xFFE5C1, (uint)0xFF9E36), // Peach/Orange (yellow/orange-ish)
+        ((uint)0xFFBDE8, (uint)0xFF40E0), // Pink/Purple
+        ((uint)0xFFD4F5, (uint)0xFF00AA), // Mint/Purple
+        ((uint)0xB5EAD7, (uint)0x69C0FF), // Teal/Blue
+        ((uint)0xC1F0C1, (uint)0x32CD32), // Green/Lime
+        ((uint)0xF5D5B5, (uint)0x8B4513), // Brown/Tan
+        ((uint)0xD8BFD8, (uint)0x9400D3), // Plum/Violet
+    };
+
+    /// <summary>Default color for groups (when not explicitly set, used for Same mode or first phase of Alternating).</summary>
+    private static readonly uint DefaultHighlightColor = _staticCollection[0].Background;
+
+    /// <summary>
+    /// Represents a cell highlighting group where cells share the same color or alternate colors.
+    /// </summary>
+    public sealed class CellHighlightGroup
+    {
+
+
+        /// <summary>The list of cell indices in this highlight group.&lt;/summary&gt;
+        private List<int> _cells = [];
+        
+        /// <summary>The highlight color to use for this group. Can be overridden by HighlightColorIndex.</summary>
+        public uint? Color { get; set; } = DefaultHighlightColor;
+        
+        /// <summary>Index into HighlightColorPairs to use as default color (0-based). -1 means use Color or DefaultHighlightColor.</summary>
+        public int HighlightColorIndex { get; set; } = -1;
+
+        public HighlightMode Mode { get; init; }
+        public List<int> Cells { get => _cells; set => _cells = value.ToList(); }
     }
 
-    /// <summary>Turns on coloring for the selected cell.</summary>
-    public bool StartCellHighlighting()
+    private List<CellHighlightGroup> _highlightGroups = [];
+    public IReadOnlyList<CellHighlightGroup> HighlightGroups => _highlightGroups;
+
+    /// <summary>Cleans up temporary state after a board change.</summary>
+
+    /// <summary>
+    /// Toggles highlighting on the selected cell. If already highlighted, removes it.
+    /// Default mode is alternating (for trap coloring and advanced techniques).
+    /// </summary>
+    public bool ToggleCellHighlighting()
     {
-        if (_coloring is not null)
+        if (_highlightGroups.Count == 0)
         {
-            return false;
+            // Start new alternating highlighting on the selected cell (Enjoy Sudoku style for traps)
+            SelectedCell = Math.Min(Math.Max(SelectedCell, 0), Board.CellCount - 1);
+            _highlightGroups.Add(new CellHighlightGroup 
+            { 
+                Mode = HighlightMode.Alternating, 
+                Color = DefaultHighlightColor,
+                HighlightColorIndex = 0,
+                Cells = [SelectedCell] 
+            });
+            return true;
         }
 
-        SelectedCell = Math.Min(Math.Max(SelectedCell, 0), Board.CellCount - 1);
-        _coloring = new ColoringState(SelectedCell);
-        return true;
+        // Check if selected cell is already highlighted
+        var hasGroup = _highlightGroups.Any(g => g.Cells.Contains(SelectedCell));
+        if (!hasGroup)
+        {
+            // Add to existing alternating group (proper ABAB pattern based on cell parity)
+            var alternationGroup = _highlightGroups.FirstOrDefault(g => g.Mode == HighlightMode.Alternating);
+            
+            if (alternationGroup != null && alternationGroup.Cells.Count > 0)
+            {
+                // Add cell to the alternating group with opposite phase
+                int firstCell = alternationGroup.Cells.First();
+                
+                // Cell parity determines which "phase" it belongs to in the alternating pattern
+                bool addToExisting = (SelectedCell / 9 + SelectedCell % 9) % 2 != 
+                                     (firstCell / 9 + firstCell % 9) % 2;
+
+                if (addToExisting && alternationGroup.Cells.Count < Board.CellCount)
+                {
+                    // Add to existing alternating group
+                    alternationGroup.Cells.Add(SelectedCell);
+                    return true;
+                }
+                else
+                {
+                    // Create new same-color group
+                    _highlightGroups.Add(new CellHighlightGroup 
+                    { 
+                        Mode = HighlightMode.Same, 
+                        Color = DefaultHighlightColor,
+                        HighlightColorIndex = -1,
+                        Cells = [SelectedCell] 
+                    });
+                    return true;
+                }
+            }
+            else
+            {
+                // No alternating group exists, create one with this cell
+                _highlightGroups.Add(new CellHighlightGroup 
+                { 
+                    Mode = HighlightMode.Alternating, 
+                    Color = DefaultHighlightColor,
+                    HighlightColorIndex = 0,
+                    Cells = [SelectedCell] 
+                });
+                return true;
+            }
+        }
+        else
+        {
+            // Remove the selected cell from its group
+            var groupToModify = _highlightGroups.Find(g => g.Cells.Contains(SelectedCell))!;
+            groupToModify.Cells.Remove(SelectedCell);
+
+            // If group is now empty, remove it
+            if (groupToModify.Cells.Count == 0)
+            {
+                _highlightGroups.Remove(groupToModify);
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Toggles highlighting on the given cell index. Returns whether highlighting was added or removed.
+    /// </summary>
+    public bool ToggleCellHighlighting(int cellIndex)
+    {
+        if (cellIndex < 0 || cellIndex >= Board.CellCount)
+            return false;
+
+        if (_highlightGroups.Count == 0)
+        {
+            // Start new alternating highlighting pattern
+            _highlightGroups.Add(new CellHighlightGroup 
+            { 
+                Mode = HighlightMode.Alternating, 
+                Color = DefaultHighlightColor,
+                HighlightColorIndex = 0,
+                Cells = [cellIndex] 
+            });
+            return true;
+        }
+
+        var hasGroup = _highlightGroups.Any(g => g.Cells.Contains(cellIndex));
+        if (!hasGroup)
+        {
+            // Find alternating group and properly integrate this cell
+            var alternationGroup = _highlightGroups.FirstOrDefault(g => g.Mode == HighlightMode.Alternating);
+
+            if (alternationGroup != null && alternationGroup.Cells.Count > 0)
+            {
+                // Properly alternate colors - cells with opposite parity get different "phases"
+                int firstCell = alternationGroup.Cells.First();
+
+                // Cell parity determines which "phase" it belongs to in the alternating pattern
+                bool addToExisting = (cellIndex / 9 + cellIndex % 9) % 2 != 
+                                     (firstCell / 9 + firstCell % 9) % 2;
+
+                if (addToExisting && alternationGroup.Cells.Count < Board.CellCount)
+                {
+                    // Opposite parity - add to alternating group
+                    alternationGroup.Cells.Add(cellIndex);
+                    return true;
+                }
+                else
+                {
+                    // Same parity as existing cells or no room - create new same-color group
+                    _highlightGroups.Add(new CellHighlightGroup 
+                    { 
+                        Mode = HighlightMode.Same, 
+                        Color = DefaultHighlightColor,
+                        HighlightColorIndex = -1,
+                        Cells = [cellIndex] 
+                    });
+                    return true;
+                }
+            }
+            else
+            {
+                // Create a new same-color group
+                _highlightGroups.Add(new CellHighlightGroup 
+                { 
+                    Mode = HighlightMode.Same, 
+                    Color = DefaultHighlightColor,
+                    HighlightColorIndex = -1,
+                    Cells = [cellIndex] 
+                });
+                return true;
+            }
+        }
+        else
+        {
+            // Remove the cell from its group
+            var groupToModify = _highlightGroups.Find(g => g.Cells.Contains(cellIndex))!;
+            groupToModify.Cells.Remove(cellIndex);
+
+            if (groupToModify.Cells.Count == 0)
+            {
+                _highlightGroups.Remove(groupToModify);
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Applies a custom highlighting pattern for advanced techniques (e.g., trap coloring).
+    /// Specify mode and list of cell indices to highlight.
+    /// </summary>
+    public void ApplyCustomHighlighting(HighlightMode mode, params int[] cells)
+    {
+        if (cells.Length == 0)
+        {
+            ResetColoring();
+            return;
+        }
+
+        _highlightGroups.Add(new CellHighlightGroup 
+        { 
+            Mode = mode, 
+            Color = DefaultHighlightColor,
+            HighlightColorIndex = -1,
+            Cells = [.. cells] 
+        });
     }
 
     /// <summary>Turns on coloring for the current step's cells.</summary>
     public void StartStepHighlighting(IReadOnlyList<int> cells)
     {
-        if (cells.Count == 0 || _coloring is not null)
+        if (cells.Count == 0)
         {
             return;
         }
 
-        _coloring = new ColoringState(cells);
+        ResetColoring();
+
+        // Sort cells and create highlighting groups
+        var sortedCells = cells.OrderBy(c => c).ToList();
+
+        if (sortedCells.Count == 0)
+        {
+            return;
+        }
+
+        // For step highlighting, we want to color entire regions/connected components
+        // Use same-color mode for simplicity
+        var regionGroup = new CellHighlightGroup 
+        { 
+            Mode = HighlightMode.Same, 
+            Color = DefaultHighlightColor,
+            HighlightColorIndex = -1,
+            Cells = [.. sortedCells] 
+        };
+        _highlightGroups.Add(regionGroup);
     }
 
     /// <summary>Turns on coloring for the conflict cells from the last check.</summary>
     public void StartConflictHighlighting()
     {
-        if (_conflictCells.Count == 0 || _coloring is not null)
+        if (_conflictCells.Count == 0)
         {
             return;
         }
 
-        _coloring = new ColoringState([.. _conflictCells]);
+        ResetColoring();
+
+        // Apply same-color highlighting to all conflict cells (they're all the same color)
+        var conflictGroup = new CellHighlightGroup 
+        { 
+            Mode = HighlightMode.Same, 
+            Color = DefaultHighlightColor,
+            HighlightColorIndex = -1,
+            Cells = [.. _conflictCells] 
+        };
+        _highlightGroups.Add(conflictGroup);
     }
+
+    /// <summary>Access to highlighting color pairs for alternating mode rendering. Used by UI and internal systems.</summary>
+    public static IReadOnlyList<(uint Background, uint Foreground)> HighlightColorPairs => _staticCollection;
 
     /// <summary>Turns off all coloring.</summary>
-    public void StopHighlighting() => _coloring = null;
+    public void StopHighlighting() => ResetColoring();
 
-    private sealed class ColoringState(IReadOnlyList<int> cells)
+    /// <summary>Resets the highlighting state, clearing all temporary data for undo/redo.</summary>
+    private void ResetColoring()
     {
-        public IReadOnlyList<int> Cells => cells.Count == 1 ? [cells[0]] : cells.ToArray();
+        // Clear highlight groups
+        _highlightGroups.Clear();
+        Coloring = null;
     }
+}
 
-    private sealed record Snapshot(int[] Values, bool[] Givens, ushort[] Marks, ushort[] Eliminations);
+/// <summary>Enum representing different highlighting modes for groups.</summary>
+public enum HighlightMode
+{
+    Same,       // All cells in group have same color
+    Alternating, // Cells alternate between two colors (ABAB pattern)
+}
+
+/// <summary>A snapshot of the board state for undo/redo history.</summary>
+public sealed record Snapshot(int[] Values, bool[] Givens, ushort[] Marks, ushort[] Eliminations);
+
+/// <summary>Internal class to hold coloring state including current highlighting configuration and snapshot stack.</summary>
+public sealed class ColoringState
+{
+    /// <summary>Snapshot of board state before applying highlighting change.</summary>
+    public Snapshot? PreSnapshot { get; set; }
+
+    /// <summary>Snapshot of board state after applying highlighting change (for redo).</summary>
+    public Snapshot? PostSnapshot { get; set; }
+
+    /// <summary>True if highlighting was enabled during this state.</summary>
+    public bool IsHighlighted { get; set; }
+
+    /// <summary>Current highlighting mode for new groups (Same or Alternating).</summary>
+    public HighlightMode HighlightMode { get; set; } = HighlightMode.Same;
 }

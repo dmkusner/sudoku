@@ -55,9 +55,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         RevealCommand = new RelayCommand(RevealSolution);
 
         // Coloring commands:
-        HighlightSelectedCommand = new RelayCommand(HighlightSelected, CanHighlightCells);
+        HighlightSelectedCommand = new RelayCommand(HighlightSelected, () => CanHighlightCells);
         HighlightStepCommand = new RelayCommand(HighlightStep, () => HasActiveHint);
-        HighlightConflictCommand = new RelayCommand(HighlightConflict, CanHighlightConflicts);
+        HighlightConflictCommand = new RelayCommand(HighlightConflict, () => CanHighlightConflicts);
         DigitCommand = new RelayCommand(parameter =>
         {
             if (parameter is string text && int.TryParse(text, out int digit))
@@ -99,12 +99,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public bool CanUsePencilMode => !IsEnteringPuzzle;
 
-    public bool CanHighlightCells => Session.Coloring is null;
+    public bool CanHighlightCells => Session.HighlightGroups.Count == 0;
 
-    public bool CanHighlightConflicts => Session.ConflictCells.Count > 0 && Session.Coloring is null;
+    public bool CanHighlightConflicts => Session.ConflictCells.Count > 0 && (Session.HighlightGroups is null || Session.HighlightGroups.All(g => g.Cells.Count == 0));
 
-    public bool IsHighlightingAvailable => HasActiveHint && (Session.CurrentHint?.Step?.Placements ?? [])
-        .Concat(Session.CurrentHint?.Step?.Eliminations ?? []).Count() > 0;
+    public bool CanClearEntries => !IsEnteringPuzzle;
+
+    public bool IsHighlightingAvailable => HasActiveHint && 
+        ((Session.CurrentHint?.Step?.Placements ?? []).Count > 0 || (Session.CurrentHint?.Step?.Eliminations ?? []).Count > 0);
 
     public bool IsPencilMode => Session.Mode == EntryMode.PencilMark;
 
@@ -392,12 +394,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
     // Coloring commands:
     private void HighlightSelected()
     {
-        if (Session.StartCellHighlighting())
+        bool added = Session.ToggleCellHighlighting();
+        AfterBoardEdit();
+        if (added)
         {
-            AfterBoardEdit();
             SetStatus("The selected cell is highlighted.", StatusKind.Info);
-            Refresh();
         }
+        else
+        {
+            SetStatus("Highlighting cleared. Select another cell to highlight again.", StatusKind.Info);
+        }
+        Refresh();
     }
 
     private void HighlightStep()

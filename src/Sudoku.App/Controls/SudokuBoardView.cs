@@ -53,12 +53,18 @@ public sealed class SudokuBoardView : FrameworkElement
     // Coloring outline (optional, drawn after background for some emphasis).
     private static readonly Pen HighlightOutlinePen = FrozenPen(FrozenBrush(0x4a, 0x5b, 0x6c), 1.2);
 
+    /// <summary>Converts a uint ARGB value to a frozen SolidColorBrush.</summary>
+    private static Brush BrushFromUint(uint argb) => FrozenBrush((byte)(argb >> 24), (byte)((argb >> 16) & 0xFF), (byte)((argb >> 8) & 0xFF));
+
     // Coloring: a few distinct pastel colors for highlighting groups of cells (e.g., rows/cols).
-    private static readonly Brush HighlightColor0 = FrozenBrush(0xFF, 0xF3, 0xC7); // warm peach
-    private static readonly Brush HighlightColor1 = FrozenBrush(0xCC, 0xE2, 0xFF); // soft blue
-    private static readonly Brush HighlightColor2 = FrozenBrush(0xD1, 0xFA, 0xE5); // mint green
-    private static readonly Brush HighlightColor3 = FrozenBrush(0xFE, 0xF3, 0xC7); // amber
-    private static readonly Brush HighlightColor4 = FrozenBrush(0xE5, 0xE8, 0xF0); // slate gray
+    private static readonly IReadOnlyList<Brush> HighlightColor = new[]
+    {
+        FrozenBrush(0xFF, 0xF3, 0xC7), // warm peach
+        FrozenBrush(0xCC, 0xE2, 0xFF), // soft blue
+        FrozenBrush(0xD1, 0xFA, 0xE5), // mint green
+        FrozenBrush(0xFE, 0xF3, 0xC7), // amber
+        FrozenBrush(0xE5, 0xE8, 0xF0), // slate gray
+    };
     private static readonly Typeface GivenTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     private static readonly Typeface EntryTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private static readonly Typeface PencilTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
@@ -144,18 +150,82 @@ public sealed class SudokuBoardView : FrameworkElement
                 fill = ConflictBackground;
             }
 
-            // Coloring: take precedence over conflict highlighting.
-            GameSession.ColoringState? coloring = session.Coloring;
-            if (coloring is { } cs && coloring.Cells.Contains(cell))
+            // Coloring: iterate through all highlight groups and apply appropriate highlighting
+            if (session.HighlightGroups is { } groups && groups.Count > 0)
             {
-                // Alternate between colors based on the cell number for variety.
-                int colorIndex = (cell / Board.Size) % HighlightColor4.Length;
-                fill = HighlightColor[(byte)((colorIndex + 1) % HighlightColor4.Length)];
+                for (int groupIdx = 0; groupIdx < groups.Count; groupIdx++)
+                {
+                    var group = groups[groupIdx];
+                    
+                    bool cellIsHighlighted = false;
+                    
+                    if (group.Mode == HighlightMode.Same)
+                    {
+                        // Same mode: all cells have the same highlight color
+                        if (group.Cells.Contains(cell))
+                            cellIsHighlighted = true;
+                    }
+                    else if (group.Mode == HighlightMode.Alternating)
+                    {
+                        // Alternating mode: ABAB pattern based on cell parity
+                        int groupParity = group.Cells.Count > 0 ? 
+                            (group.Cells.First() / Board.Size + group.Cells.First() % Board.Size) % 2 : 0;
+                        int cellParity = (cell / Board.Size + cell % Board.Size) % 2;
+                        
+                        // Cell belongs to this alternating group if it has opposite parity to existing cells
+                        bool belongsToGroup = cellParity != groupParity;
+                        
+                        if (belongsToGroup && group.Cells.Count > 0)
+                            cellIsHighlighted = true;
+                    }
 
-                // Optional outline around colored cells:
-                Rect area = metrics.CellRect(cell);
-                Rect outline = new(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2);
-                drawingContext.DrawRoundedRectangle(null, HighlightOutlinePen, outline, 2, 2);
+                    if (cellIsHighlighted)
+                    {
+                        // Determine color based on group's color settings
+                        uint fillColor;
+                        
+                        if (group.Color.HasValue)
+                        {
+                            // Use explicitly set color (for Same mode or Alternating first phase)
+                            fillColor = group.Color.Value;
+                        }
+                        else if (group.HighlightColorIndex >= 0 && GameSession.HighlightColorPairs.Count > group.HighlightColorIndex)
+                        {
+                            // Use pair from HighlightColorPairs collection
+                            var pair = GameSession.HighlightColorPairs[group.HighlightColorIndex];
+                            
+                            // For Alternating mode, use phase-based color selection
+                            if (group.Mode == HighlightMode.Alternating)
+                            {
+                                int cellParity = (cell / Board.Size + cell % Board.Size) % 2;
+                                int groupParity = group.Cells.Count > 0 ? 
+                                    (group.Cells.First() / Board.Size + group.Cells.First() % Board.Size) % 2 : 0;
+                                
+                                // Alternate between foreground and background based on cell parity
+                                fillColor = cellParity == groupParity ? pair.Foreground : pair.Background;
+                            }
+                            else
+                            {
+                                // Same mode: use background color from pair
+                                fillColor = pair.Background;
+                            }
+                        }
+                        else
+                        {
+                            // Fallback: cycle through default color pairs if no explicit color set (Same mode only)
+                            var fallbackPair = GameSession.HighlightColorPairs[groupIdx % GameSession.HighlightColorPairs.Count];
+                            fillColor = fallbackPair.Background;
+                        }
+                        
+                        fill = BrushFromUint(fillColor);
+                        
+                        // Optional outline around colored cells:
+                        Rect area = metrics.CellRect(cell);
+                        Rect outline = new(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2);
+                        drawingContext.DrawRoundedRectangle(null, HighlightOutlinePen, outline, 2, 2);
+                        break; // Only one highlighting group applies to a cell at a time
+                    }
+                }
             }
 
             drawingContext.DrawRectangle(fill, null, metrics.CellRect(cell));
