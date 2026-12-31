@@ -189,6 +189,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         RedoCommand = new RelayCommand(Redo, () => Session.CanRedo);
         TogglePencilCommand = new RelayCommand(TogglePencil, () => CanUsePencilMode);
         EraseCommand = new RelayCommand(Erase);
+        FillPencilMarksCommand = new RelayCommand(FillPencilMarks, () => !IsEnteringPuzzle);
         RestartCommand = new RelayCommand(Restart, () => CanClearEntries);
         HintCommand = new RelayCommand(RequestHint, () => !IsEnteringPuzzle);
         ApplyHintCommand = new RelayCommand(ApplyHint, () => HasActiveHint);
@@ -401,6 +402,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public RelayCommand TogglePencilCommand { get; }
 
     public RelayCommand EraseCommand { get; }
+
+    public RelayCommand FillPencilMarksCommand { get; }
 
     public RelayCommand RestartCommand { get; }
 
@@ -675,6 +678,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 _ => StatusKind.Info,
             };
             SetStatus(result.Message, tone);
+        }
+
+        Refresh();
+    }
+
+    private void FillPencilMarks()
+    {
+        if (Session.FillValidPencilMarks())
+        {
+            SetStatus("Filled in all valid pencil marks from the current grid. Undo restores your previous marks.", StatusKind.Info);
+        }
+        else
+        {
+            SetStatus("Pencil marks already match the candidates allowed by the current grid.", StatusKind.Info);
         }
 
         Refresh();

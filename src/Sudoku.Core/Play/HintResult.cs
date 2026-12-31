@@ -20,6 +20,9 @@ public enum HintAvailability
     /// <summary>No completion exists from this position, so some entries must be wrong.</summary>
     NoSolution,
 
+    /// <summary>Valid pencil marks were filled in; ask again to see the candidate-elimination hint.</summary>
+    PencilMarksFilled,
+
     /// <summary>The position is valid but needs a technique beyond the current catalogue.</summary>
     NoTechnique,
 }

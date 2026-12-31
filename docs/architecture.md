@@ -141,17 +141,23 @@ coloring work.
   `HintResult` whose `Availability` says what happened: `Available` (with the
   `TechniqueResult` and its summary as the message), `NotInPlay` (manual entry),
   `InvalidGrid` (duplicate digits), `AlreadySolved`, `NoSolution` (consistent grid
-  with no completion, so an entry must be wrong), or `NoTechnique` (the catalogue
-  has run out on a puzzle beyond its techniques). Asking for a hint never runs `Check`, never
-  touches validation state, and never changes the board or undo history. The hint
-  stays on display while the selection or entry mode changes and is cleared by any
-  edit, undo/redo, `Check`, `Restart`, `StartGame`, `StartManualEntry`, `ApplyHint`,
-  or `ClearHint`.
+  with no completion, so an entry must be wrong), `NoTechnique` (the catalogue
+  has run out on a puzzle beyond its techniques), or `PencilMarksFilled`. If a found
+  step would eliminate a candidate without a pencil mark, `RequestHint()` instead fills
+  all valid pencil marks from the placed digits as one undoable reset and returns
+  `PencilMarksFilled`; the player can ask again to see the elimination. Otherwise asking
+  for a hint never runs `Check` or changes the board or undo history. The hint stays on
+  display while the selection or entry mode changes and is cleared by any edit,
+  undo/redo, `Check`, `Restart`, `StartGame`, `StartManualEntry`, `ApplyHint`, or
+  `ClearHint`.
 - **Candidates for hint searches** — derived from the placed digits, ignoring the
   player's own pencil marks. Eliminations made by applied hints are kept in a small
   per-cell ledger in the session (part of the undo snapshots, cleared by `Restart`,
   a new game, and `RevealSolution`), so successive hints build on earlier deductions
-  instead of re-deriving them and repeating the same elimination.
+  instead of re-deriving them and repeating the same elimination. The **Fill valid
+  pencil marks** action replaces the displayed marks with candidates derived only from
+  placed digits, restoring marks removed manually or by applied hints without clearing
+  that deduction ledger.
 - **ApplyHint()** — applies the displayed step as one undoable move: placements are
   written as player entries (clearing that cell's marks and removing the digit from
   peers' marks, exactly like manual entry) and eliminations remove the matching

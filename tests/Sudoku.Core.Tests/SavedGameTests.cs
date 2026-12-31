@@ -8,6 +8,17 @@ namespace Sudoku.Core.Tests;
 
 public class SavedGameTests
 {
+    private static HintResult RequestStep(GameSession session)
+    {
+        HintResult hint = session.RequestHint();
+        if (hint.Availability == HintAvailability.PencilMarksFilled)
+        {
+            hint = session.RequestHint();
+        }
+
+        return hint;
+    }
+
     [Fact]
     public void StartGame_records_metadata_and_manual_entry_is_marked_manual()
     {
@@ -184,7 +195,7 @@ public class SavedGameTests
         source.StartGame(puzzle, GameMetadata.Generated(Difficulty.LockedCandidates));
         for (int i = 0; i <= eliminationIndex; i++)
         {
-            Assert.Equal(trace.Steps[i].Summary, source.RequestHint().Step!.Summary);
+            Assert.Equal(trace.Steps[i].Summary, RequestStep(source).Step!.Summary);
             Assert.True(source.ApplyHint());
         }
 
@@ -194,7 +205,7 @@ public class SavedGameTests
         var restored = new GameSession();
         restored.LoadSavedGame(saved);
 
-        HintResult next = restored.RequestHint();
+        HintResult next = RequestStep(restored);
         Assert.Equal(HintAvailability.Available, next.Availability);
         Assert.Equal(trace.Steps[eliminationIndex + 1].Summary, next.Step!.Summary);
     }

@@ -191,6 +191,12 @@
                                        Foreground="{StaticResource TextSecondaryBrush}"
                                        TextWrapping="Wrap"
                                        Margin="2,4,0,4"/>
+                            <Button Content="Fill valid pencil marks"
+                                    Command="{Binding FillPencilMarksCommand}"
+                                    Style="{StaticResource BaseButton}"
+                                    HorizontalAlignment="Stretch"
+                                    Margin="0,0,0,6"
+                                    ToolTip="Reset pencil marks to all candidates allowed by the current grid. Undo restores the previous marks."/>
 
                             <UniformGrid Columns="3">
                                 <Button Content="1" Command="{Binding DigitCommand}" CommandParameter="1" Style="{StaticResource PadButton}"/>
