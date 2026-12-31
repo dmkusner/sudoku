@@ -58,20 +58,22 @@ Run the app (Windows only, since it is WPF):
 ## Version bumps
 
 The version is centralized in `Directory.Build.props` and follows Semantic Versioning.
-Use `tools/bump-version.ps1` to update the package, assembly, and file versions:
+Use `tools/bump-version.sh` from WSL/Linux to update the package, assembly, and file
+versions:
 
-```powershell
-./tools/bump-version.ps1 minor
-./tools/bump-version.ps1 patch
-./tools/bump-version.ps1 major
+```bash
+./tools/bump-version.sh minor
+./tools/bump-version.sh patch
+./tools/bump-version.sh major
 ```
 
-Add `-Commit` to commit only `Directory.Build.props`, `-Tag` to create an annotated
-`v<version>` tag, and `-Push` to push both the current branch and tag:
+Add `--commit` to commit only `Directory.Build.props`, `--tag` to create an annotated
+`v<version>` tag (requires `--commit`), and `--push` to push both the current branch
+and tag (requires both):
 
-```powershell
-./tools/bump-version.ps1 minor -Commit -Tag
-./tools/bump-version.ps1 minor -Commit -Tag -Push
+```bash
+./tools/bump-version.sh minor --commit --tag
+./tools/bump-version.sh minor --commit --tag --push
 ```
 
 Controls: arrow keys move the selection; `1`–`9` enter a digit (value or pencil mark
