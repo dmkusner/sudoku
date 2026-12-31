@@ -172,8 +172,8 @@ public sealed class SudokuBoardView : FrameworkElement
                             (group.Cells.First() / Board.Size + group.Cells.First() % Board.Size) % 2 : 0;
                         int cellParity = (cell / Board.Size + cell % Board.Size) % 2;
                         
-                        // Cell belongs to this alternating group if it has opposite parity to existing cells
-                        bool belongsToGroup = cellParity != groupParity;
+                        // Cell belongs to this alternating group if it's in the group
+                        bool belongsToGroup = group.Cells.Contains(cell);
                         
                         if (belongsToGroup && group.Cells.Count > 0)
                             cellIsHighlighted = true;
