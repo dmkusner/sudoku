@@ -53,6 +53,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         HintCommand = new RelayCommand(RequestHint, () => !IsEnteringPuzzle);
         ApplyHintCommand = new RelayCommand(ApplyHint, () => HasActiveHint);
         RevealCommand = new RelayCommand(RevealSolution);
+
+        // Coloring commands:
+        HighlightSelectedCommand = new RelayCommand(HighlightSelected, CanHighlightCells);
+        HighlightStepCommand = new RelayCommand(HighlightStep, () => HasActiveHint);
+        HighlightConflictCommand = new RelayCommand(HighlightConflict, CanHighlightConflicts);
         DigitCommand = new RelayCommand(parameter =>
         {
             if (parameter is string text && int.TryParse(text, out int digit))
@@ -94,7 +99,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public bool CanUsePencilMode => !IsEnteringPuzzle;
 
-    public bool CanClearEntries => !IsEnteringPuzzle && Session.HasPlayerWork;
+    public bool CanHighlightCells => Session.Coloring is null;
+
+    public bool CanHighlightConflicts => Session.ConflictCells.Count > 0 && Session.Coloring is null;
+
+    public bool IsHighlightingAvailable => HasActiveHint && (Session.CurrentHint?.Step?.Placements ?? [])
+        .Concat(Session.CurrentHint?.Step?.Eliminations ?? []).Count() > 0;
 
     public bool IsPencilMode => Session.Mode == EntryMode.PencilMark;
 
@@ -143,6 +153,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public RelayCommand ApplyHintCommand { get; }
 
     public RelayCommand RevealCommand { get; }
+
+    // Coloring-related commands:
+    public RelayCommand HighlightSelectedCommand { get; }
+
+    public RelayCommand HighlightStepCommand { get; }
+
+    public RelayCommand HighlightConflictCommand { get; }
 
     /// <summary>Runs a command if it can currently execute (used by keyboard shortcuts).</summary>
     public void Execute(RelayCommand command)
@@ -369,6 +386,34 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         SetStatus("Cleared your entries and marks; the clues are untouched. Undo brings them back.", StatusKind.Info);
+        Refresh();
+    }
+
+    // Coloring commands:
+    private void HighlightSelected()
+    {
+        if (Session.StartCellHighlighting())
+        {
+            AfterBoardEdit();
+            SetStatus("The selected cell is highlighted.", StatusKind.Info);
+            Refresh();
+        }
+    }
+
+    private void HighlightStep()
+    {
+        Session.StartStepHighlighting(Session.CurrentHint?.Step?.HighlightCells ?? []);
+        AfterBoardEdit();
+        SetStatus($"Highlighted cells for: {Session.CurrentHint?.Step?.Summary}", StatusKind.Info);
+        Refresh();
+    }
+
+    private void HighlightConflict()
+    {
+        Session.StartConflictHighlighting();
+        AfterBoardEdit();
+        int count = Session.ConflictCells.Count;
+        SetStatus($"Highlighted {count} conflicting cell(s) in red.", count == 1 ? StatusKind.Info : StatusKind.Error);
         Refresh();
     }
 

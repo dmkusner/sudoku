@@ -253,6 +253,15 @@
                                 ToolTip="Fill in the full solution. Can be undone."/>
                     </Grid>
 
+                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
+
+                    <TextBlock Text="COLORING TOOLS" Style="{StaticResource SectionHeader}"/>
+                    <UniformGrid Columns="3">
+                        <Button Content="Cell highlight (C)" Command="{Binding HighlightSelectedCommand}" ToolTip="Highlight the selected cell."/>
+                        <Button Content="Step highlight (S)" Command="{Binding HighlightStepCommand}" ToolTip="Highlight the cells in the current hint step." IsEnabled="{Binding IsHighlightingAvailable}"/>
+                        <Button Content="Conflict highlight (M)" Command="{Binding HighlightConflictCommand}" ToolTip="Highlight conflicting cells from last check."/>
+                    </UniformGrid>
+
                     <TextBlock Margin="0,8,0,0"
                                FontSize="11"
                                Foreground="{StaticResource TextSecondaryBrush}"

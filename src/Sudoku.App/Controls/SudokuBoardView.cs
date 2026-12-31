@@ -49,6 +49,16 @@ public sealed class SudokuBoardView : FrameworkElement
     private static readonly Pen ConflictOutlinePen = FrozenPen(ConflictOutlineBrush, 2);
     private static readonly Pen HintFocusOutlinePen = FrozenPen(HintFocusOutlineBrush, 2);
     private static readonly Pen HintStrikePen = FrozenPen(HintStrikeBrush, 1.8);
+
+    // Coloring outline (optional, drawn after background for some emphasis).
+    private static readonly Pen HighlightOutlinePen = FrozenPen(FrozenBrush(0x4a, 0x5b, 0x6c), 1.2);
+
+    // Coloring: a few distinct pastel colors for highlighting groups of cells (e.g., rows/cols).
+    private static readonly Brush HighlightColor0 = FrozenBrush(0xFF, 0xF3, 0xC7); // warm peach
+    private static readonly Brush HighlightColor1 = FrozenBrush(0xCC, 0xE2, 0xFF); // soft blue
+    private static readonly Brush HighlightColor2 = FrozenBrush(0xD1, 0xFA, 0xE5); // mint green
+    private static readonly Brush HighlightColor3 = FrozenBrush(0xFE, 0xF3, 0xC7); // amber
+    private static readonly Brush HighlightColor4 = FrozenBrush(0xE5, 0xE8, 0xF0); // slate gray
     private static readonly Typeface GivenTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     private static readonly Typeface EntryTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private static readonly Typeface PencilTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
@@ -132,6 +142,20 @@ public sealed class SudokuBoardView : FrameworkElement
             if (conflicts.Contains(cell))
             {
                 fill = ConflictBackground;
+            }
+
+            // Coloring: take precedence over conflict highlighting.
+            GameSession.ColoringState? coloring = session.Coloring;
+            if (coloring is { } cs && coloring.Cells.Contains(cell))
+            {
+                // Alternate between colors based on the cell number for variety.
+                int colorIndex = (cell / Board.Size) % HighlightColor4.Length;
+                fill = HighlightColor[(byte)((colorIndex + 1) % HighlightColor4.Length)];
+
+                // Optional outline around colored cells:
+                Rect area = metrics.CellRect(cell);
+                Rect outline = new(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2);
+                drawingContext.DrawRoundedRectangle(null, HighlightOutlinePen, outline, 2, 2);
             }
 
             drawingContext.DrawRectangle(fill, null, metrics.CellRect(cell));

@@ -38,12 +38,19 @@ public sealed class GameSession
     private readonly bool[] _givens = new bool[Board.CellCount];
     private readonly ushort[] _marks = new ushort[Board.CellCount];
 
+    // Cell background colors for inference chains (0xff808080 by default for uncolored)
+    private readonly byte[] _cellColors = [.. Array.ConvertAll(new byte[Board.CellCount], _ => 0xff808080)];
+    private byte _selectedCellColor { get; set; } = 0xff2563eb;
+
     // Candidates ruled out by applied hints. Kept so later hint searches build on earlier
     // deductions instead of recomputing them from scratch; part of undo/redo history.
     private readonly ushort[] _eliminations = new ushort[Board.CellCount];
     private readonly List<Snapshot> _undo = [];
     private readonly List<Snapshot> _redo = [];
     private HashSet<int> _conflictCells = [];
+
+    /// <summary>Tracks which coloring mode is active and which cells are colored.</summary>
+    private ColoringState? _coloring;
 
     /// <summary>An empty, editable board in normal play.</summary>
     public GameSession()
@@ -84,6 +91,12 @@ public sealed class GameSession
     /// <summary>Cells taking part in a conflict reported by the last <see cref="Check"/>.</summary>
     public IReadOnlySet<int> ConflictCells => _conflictCells;
 
+    /// <summary>Current coloring state, or null when no color is being used.</summary>
+    public ColoringState? Coloring => _coloring;
+
+    /// <summary>True if some cells are being highlighted for coloring.</summary>
+    public bool IsHighlighted => _coloring is not null;
+
     /// <summary>
     /// The hint currently on display, or null. Only ever holds an available step; it is
     /// cleared by any board change, by undo/redo, by <see cref="ApplyHint"/>, and by
@@ -120,6 +133,13 @@ public sealed class GameSession
     {
         ValidateCellIndex(cellIndex);
         return _givens[cellIndex];
+    }
+
+    /// <summary>The player-applied background color for a cell (or default if uncolored).&gt;/summary&gt;
+    public byte CellColorAt(int cellIndex)
+    {
+        ValidateCellIndex(cellIndex);
+        return _cellColors[cellIndex];
     }
 
     public bool IsEmpty(int cellIndex) => ValueAt(cellIndex) == 0;
@@ -652,14 +672,56 @@ public sealed class GameSession
     {
         ClearValidation();
         ClearHint();
+        ResetColoring();
     }
 
-    private static void ValidateCellIndex(int cellIndex)
+    /// <summary>Cleans up temporary state after a board change.</summary>
+    public void ResetColoring()
     {
-        if (cellIndex is < 0 or >= Board.CellCount)
+        _coloring = null;
+    }
+
+    /// <summary>Turns on coloring for the selected cell.</summary>
+    public bool StartCellHighlighting()
+    {
+        if (_coloring is not null)
         {
-            throw new ArgumentOutOfRangeException(nameof(cellIndex), cellIndex, "A cell index must be between 0 and 80.");
+            return false;
         }
+
+        SelectedCell = Math.Min(Math.Max(SelectedCell, 0), Board.CellCount - 1);
+        _coloring = new ColoringState(SelectedCell);
+        return true;
+    }
+
+    /// <summary>Turns on coloring for the current step's cells.</summary>
+    public void StartStepHighlighting(IReadOnlyList<int> cells)
+    {
+        if (cells.Count == 0 || _coloring is not null)
+        {
+            return;
+        }
+
+        _coloring = new ColoringState(cells);
+    }
+
+    /// <summary>Turns on coloring for the conflict cells from the last check.</summary>
+    public void StartConflictHighlighting()
+    {
+        if (_conflictCells.Count == 0 || _coloring is not null)
+        {
+            return;
+        }
+
+        _coloring = new ColoringState([.. _conflictCells]);
+    }
+
+    /// <summary>Turns off all coloring.</summary>
+    public void StopHighlighting() => _coloring = null;
+
+    private sealed class ColoringState(IReadOnlyList<int> cells)
+    {
+        public IReadOnlyList<int> Cells => cells.Count == 1 ? [cells[0]] : cells.ToArray();
     }
 
     private sealed record Snapshot(int[] Values, bool[] Givens, ushort[] Marks, ushort[] Eliminations);
