@@ -50,8 +50,7 @@ public sealed class GameSession
     private readonly List<Snapshot> _redo = [];
     private HashSet<int> _conflictCells = [];
 
-    /// <summary>Tracks which coloring mode is active and which cells are colored.</summary>
-    private ColoringState? _coloring;
+    private HighlightMode _currentHighlightMode = HighlightMode.Alternating;
 
     /// <summary>An empty, editable board in normal play.</summary>
     public GameSession()
@@ -96,7 +95,7 @@ public sealed class GameSession
     public ColoringState? Coloring { get => _coloring; set => _coloring = value; }
 
     /// <summary>True if some cells are being highlighted for coloring.</summary>
-    public bool IsHighlighted => _coloring is not null;
+    public void SetHighlightMode(HighlightMode mode) => _currentHighlightMode = mode;
 
     /// <summary>
     /// The hint currently on display, or null. Only ever holds an available step; it is
@@ -733,78 +732,39 @@ public sealed class GameSession
     {
         if (_highlightGroups.Count == 0)
         {
-            // Start new alternating highlighting on the selected cell (Enjoy Sudoku style for traps)
-            SelectedCell = Math.Min(Math.Max(SelectedCell, 0), Board.CellCount - 1);
-            _highlightGroups.Add(new CellHighlightGroup 
-            { 
-                Mode = HighlightMode.Alternating, 
+            // Start new highlighting with the current mode
+            var group = new CellHighlightGroup
+            {
+                Mode = _currentHighlightMode,
                 Color = DefaultHighlightColor,
-                HighlightColorIndex = 0,
-                Cells = [SelectedCell] 
-            });
+                HighlightColorIndex = _currentHighlightMode == HighlightMode.Alternating ? 0 : -1,
+                Cells = [SelectedCell]
+            };
+            _highlightGroups.Add(group);
             return true;
         }
 
-        // Check if selected cell is already highlighted
-        var hasGroup = _highlightGroups.Any(g => g.Cells.Contains(SelectedCell));
-        if (!hasGroup)
+        var existingGroup = _highlightGroups.FirstOrDefault(g => g.Cells.Contains(SelectedCell));
+        if (existingGroup != null)
         {
-            // Add to existing alternating group (proper ABAB pattern based on cell parity)
-            var alternationGroup = _highlightGroups.FirstOrDefault(g => g.Mode == HighlightMode.Alternating);
-            
-            if (alternationGroup != null && alternationGroup.Cells.Count > 0)
+            // Remove cell from group
+            existingGroup.Cells.Remove(SelectedCell);
+            if (existingGroup.Cells.Count == 0)
             {
-                // Add cell to the alternating group with opposite phase
-                int firstCell = alternationGroup.Cells.First();
-                
-                // Cell parity determines which "phase" it belongs to in the alternating pattern
-                bool addToExisting = (SelectedCell / 9 + SelectedCell % 9) % 2 != 
-                                     (firstCell / 9 + firstCell % 9) % 2;
-
-                if (addToExisting && alternationGroup.Cells.Count < Board.CellCount)
-                {
-                    // Add to existing alternating group
-                    alternationGroup.Cells.Add(SelectedCell);
-                    return true;
-                }
-                else
-                {
-                    // Create new same-color group
-                    _highlightGroups.Add(new CellHighlightGroup 
-                    { 
-                        Mode = HighlightMode.Same, 
-                        Color = DefaultHighlightColor,
-                        HighlightColorIndex = -1,
-                        Cells = [SelectedCell] 
-                    });
-                    return true;
-                }
+                _highlightGroups.Remove(existingGroup);
             }
-            else
-            {
-                // No alternating group exists, create one with this cell
-                _highlightGroups.Add(new CellHighlightGroup 
-                { 
-                    Mode = HighlightMode.Alternating, 
-                    Color = DefaultHighlightColor,
-                    HighlightColorIndex = 0,
-                    Cells = [SelectedCell] 
-                });
-                return true;
-            }
+            return true;
         }
         else
         {
-            // Remove the selected cell from its group
-            var groupToModify = _highlightGroups.Find(g => g.Cells.Contains(SelectedCell))!;
-            groupToModify.Cells.Remove(SelectedCell);
-
-            // If group is now empty, remove it
-            if (groupToModify.Cells.Count == 0)
+            // Add new group for the selected cell with current mode
+            _highlightGroups.Add(new CellHighlightGroup
             {
-                _highlightGroups.Remove(groupToModify);
-            }
-
+                Mode = _currentHighlightMode,
+                Color = DefaultHighlightColor,
+                HighlightColorIndex = _currentHighlightMode == HighlightMode.Alternating ? 0 : -1,
+                Cells = [SelectedCell]
+            });
             return true;
         }
     }
@@ -819,75 +779,37 @@ public sealed class GameSession
 
         if (_highlightGroups.Count == 0)
         {
-            // Start new alternating highlighting pattern
-            _highlightGroups.Add(new CellHighlightGroup 
-            { 
-                Mode = HighlightMode.Alternating, 
+            // Start new highlighting with the current mode
+            var group = new CellHighlightGroup
+            {
+                Mode = _currentHighlightMode,
                 Color = DefaultHighlightColor,
-                HighlightColorIndex = 0,
-                Cells = [cellIndex] 
-            });
+                HighlightColorIndex = _currentHighlightMode == HighlightMode.Alternating ? 0 : -1,
+                Cells = [cellIndex]
+            };
+            _highlightGroups.Add(group);
             return true;
         }
 
-        var hasGroup = _highlightGroups.Any(g => g.Cells.Contains(cellIndex));
-        if (!hasGroup)
+        var existingGroup = _highlightGroups.FirstOrDefault(g => g.Cells.Contains(cellIndex));
+        if (existingGroup != null)
         {
-            // Find alternating group and properly integrate this cell
-            var alternationGroup = _highlightGroups.FirstOrDefault(g => g.Mode == HighlightMode.Alternating);
-
-            if (alternationGroup != null && alternationGroup.Cells.Count > 0)
+            existingGroup.Cells.Remove(cellIndex);
+            if (existingGroup.Cells.Count == 0)
             {
-                // Properly alternate colors - cells with opposite parity get different "phases"
-                int firstCell = alternationGroup.Cells.First();
-
-                // Cell parity determines which "phase" it belongs to in the alternating pattern
-                bool addToExisting = (cellIndex / 9 + cellIndex % 9) % 2 != 
-                                     (firstCell / 9 + firstCell % 9) % 2;
-
-                if (addToExisting && alternationGroup.Cells.Count < Board.CellCount)
-                {
-                    // Opposite parity - add to alternating group
-                    alternationGroup.Cells.Add(cellIndex);
-                    return true;
-                }
-                else
-                {
-                    // Same parity as existing cells or no room - create new same-color group
-                    _highlightGroups.Add(new CellHighlightGroup 
-                    { 
-                        Mode = HighlightMode.Same, 
-                        Color = DefaultHighlightColor,
-                        HighlightColorIndex = -1,
-                        Cells = [cellIndex] 
-                    });
-                    return true;
-                }
+                _highlightGroups.Remove(existingGroup);
             }
-            else
-            {
-                // Create a new same-color group
-                _highlightGroups.Add(new CellHighlightGroup 
-                { 
-                    Mode = HighlightMode.Same, 
-                    Color = DefaultHighlightColor,
-                    HighlightColorIndex = -1,
-                    Cells = [cellIndex] 
-                });
-                return true;
-            }
+            return true;
         }
         else
         {
-            // Remove the cell from its group
-            var groupToModify = _highlightGroups.Find(g => g.Cells.Contains(cellIndex))!;
-            groupToModify.Cells.Remove(cellIndex);
-
-            if (groupToModify.Cells.Count == 0)
+            _highlightGroups.Add(new CellHighlightGroup
             {
-                _highlightGroups.Remove(groupToModify);
-            }
-
+                Mode = _currentHighlightMode,
+                Color = DefaultHighlightColor,
+                HighlightColorIndex = _currentHighlightMode == HighlightMode.Alternating ? 0 : -1,
+                Cells = [cellIndex]
+            });
             return true;
         }
     }
@@ -968,7 +890,7 @@ public sealed class GameSession
     public static IReadOnlyList<(uint Background, uint Foreground)> HighlightColorPairs => _staticCollection;
 
     /// <summary>Turns off all coloring.</summary>
-    public void StopHighlighting() => ResetColoring();
+    public void ClearHighlighting() => ResetColoring();
 
     /// <summary>Resets the highlighting state, clearing all temporary data for undo/redo.</summary>
     private void ResetColoring()
