@@ -132,6 +132,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private IReadOnlyList<DailyArchiveOption> _dailyArchive = [];
     private IReadOnlyList<SavedGameOption> _savedGames = [];
     private bool _solveRecorded;
+    private bool _isPuzzlesTabActive;
 
     public MainViewModel()
         : this(PlayerProfile.CreateDefault())
@@ -200,6 +201,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
         LoadSavedGameCommand = new RelayCommand(LoadSavedGame);
         DeleteSavedGameCommand = new RelayCommand(DeleteSavedGame);
 
+        // Side-panel tabs:
+        ShowPlayTabCommand = new RelayCommand(ShowPlayTab);
+        ShowPuzzlesTabCommand = new RelayCommand(ShowPuzzlesTab);
+
         // Coloring commands:
         ToggleCellColoringCommand = new RelayCommand(ToggleCellColoring, () => !IsEnteringPuzzle);
         ToggleCandidateColoringCommand = new RelayCommand(ToggleCandidateColoring, () => !IsEnteringPuzzle);
@@ -249,6 +254,41 @@ public sealed class MainViewModel : INotifyPropertyChanged
             {
                 _selectedDifficulty = value;
                 RebuildDailyArchive();
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>True when the side panel shows the current-game controls (input, actions, coloring).</summary>
+    public bool IsPlayTabActive
+    {
+        get => !_isPuzzlesTabActive;
+        set
+        {
+            if (value)
+            {
+                SetPuzzlesTabActive(false);
+            }
+            else
+            {
+                // The active tab cannot be toggled off by clicking it again.
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>True when the side panel shows new/daily/saved puzzles, statistics, and manual entry.</summary>
+    public bool IsPuzzlesTabActive
+    {
+        get => _isPuzzlesTabActive;
+        set
+        {
+            if (value)
+            {
+                SetPuzzlesTabActive(true);
+            }
+            else
+            {
                 OnPropertyChanged();
             }
         }
@@ -383,6 +423,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public RelayCommand DeleteSavedGameCommand { get; }
 
+    // Side-panel tab commands:
+    public RelayCommand ShowPlayTabCommand { get; }
+
+    public RelayCommand ShowPuzzlesTabCommand { get; }
+
     // Coloring-related commands:
     public RelayCommand ToggleCellColoringCommand { get; }
 
@@ -466,8 +511,25 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Session.StartGame(generated.Puzzle, GameMetadata.Generated(SelectedDifficulty.Value));
         _solveRecorded = false;
         _profile.RecordGameStarted();
+        ShowPlayTab();
         SetStatus($"New {SelectedDifficulty.Name} puzzle - {generated.Rating.ClueCount} clues. Good luck!", StatusKind.Info);
         Refresh();
+    }
+
+    private void ShowPlayTab() => SetPuzzlesTabActive(false);
+
+    private void ShowPuzzlesTab() => SetPuzzlesTabActive(true);
+
+    private void SetPuzzlesTabActive(bool active)
+    {
+        if (_isPuzzlesTabActive == active)
+        {
+            return;
+        }
+
+        _isPuzzlesTabActive = active;
+        OnPropertyChanged(nameof(IsPlayTabActive));
+        OnPropertyChanged(nameof(IsPuzzlesTabActive));
     }
 
     private void PlayToday() => PlayDaily(_profile.Today);
@@ -498,6 +560,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Session.StartGame(generated.Puzzle, GameMetadata.Daily(date, SelectedDifficulty.Value));
         _solveRecorded = false;
         _profile.RecordGameStarted();
+        ShowPlayTab();
         SetStatus(
             $"Daily {SelectedDifficulty.Name} puzzle for {DailyArchive.DisplayDate(date)} - {generated.Rating.ClueCount} clues. Good luck!",
             StatusKind.Info);
@@ -509,6 +572,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _coloringTool = ColoringTool.None;
         Session.StartManualEntry();
         _solveRecorded = false;
+        ShowPlayTab();
         SetStatus("Type the puzzle's clues, then choose Start solving. Erase removes the selected clue.", StatusKind.Info);
         Refresh();
     }
@@ -519,6 +583,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             _solveRecorded = false;
             _profile.RecordGameStarted();
+            ShowPlayTab();
             SetStatus("Puzzle locked in. Good luck!", StatusKind.Info);
         }
         else if (error is not null)
@@ -677,6 +742,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             SelectedDifficulty = Difficulties[(int)metadata.Difficulty];
         }
 
+        ShowPlayTab();
         SetStatus($"Loaded saved game: {option.Title}.", StatusKind.Info);
         Refresh();
     }

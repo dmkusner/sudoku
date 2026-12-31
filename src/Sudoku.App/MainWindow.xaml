@@ -26,477 +26,541 @@
         </Border>
 
         <Border Grid.Column="2" Style="{StaticResource Card}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="Sudoku" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                        <TextBlock Text="Logic-first puzzle trainer"
-                                   FontSize="12"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   VerticalAlignment="Bottom"
-                                   Margin="10,0,0,4"/>
-                    </StackPanel>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-                    <!-- One card below the title: the active hint when there is one, otherwise the status message. -->
-                    <Border CornerRadius="10"
-                            Padding="11,9"
-                            BorderThickness="1"
-                            Margin="0,0,0,10"
-                            Visibility="{Binding IsMessageCardVisible, Converter={StaticResource BoolToVisibility}}">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Background" Value="#FFEFF6FF"/>
-                                <Setter Property="BorderBrush" Value="#FFBFDBFE"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding StatusTone}" Value="Success">
-                                        <Setter Property="Background" Value="#FFECFDF5"/>
-                                        <Setter Property="BorderBrush" Value="#FFA7F3D0"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding StatusTone}" Value="Error">
-                                        <Setter Property="Background" Value="#FFFEF2F2"/>
-                                        <Setter Property="BorderBrush" Value="#FFFECACA"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding HasActiveHint}" Value="True">
-                                        <Setter Property="Background" Value="#FFEEF2FF"/>
-                                        <Setter Property="BorderBrush" Value="#FFC7D2FE"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <StackPanel>
-                            <StackPanel Visibility="{Binding HasActiveHint, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock Text="{Binding HintHeading}"
-                                           FontSize="11"
-                                           FontWeight="SemiBold"
-                                           Foreground="#FF4338CA"/>
-                                <TextBlock Text="{Binding HintSummary}"
-                                           FontSize="13.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="#FF1E1B4B"
-                                           TextWrapping="Wrap"
-                                           Margin="0,2,0,0"/>
-                                <TextBlock Text="{Binding HintExplanation}"
-                                           FontSize="12.5"
-                                           Foreground="#FF312E81"
-                                           TextWrapping="Wrap"
-                                           LineHeight="17"
-                                           Margin="0,4,0,0"/>
-                                <Button Content="Apply step"
-                                        Command="{Binding ApplyHintCommand}"
-                                        Style="{StaticResource AccentButton}"
-                                        HorizontalAlignment="Left"
-                                        Padding="14,6"
-                                        FontSize="13"
-                                        Margin="0,8,0,0"
-                                        ToolTip="Play this step for me. Undo takes it back."/>
-                            </StackPanel>
-                            <TextBlock Text="{Binding StatusMessage}"
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="Sudoku" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                    <TextBlock Text="Logic-first puzzle trainer"
+                               FontSize="12"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Bottom"
+                               Margin="10,0,0,4"/>
+                </StackPanel>
+
+                <!-- One card below the title: the active hint when there is one, otherwise the status message. -->
+                <Border Grid.Row="1"
+                        CornerRadius="10"
+                        Padding="11,9"
+                        BorderThickness="1"
+                        Margin="0,0,0,10"
+                        Visibility="{Binding IsMessageCardVisible, Converter={StaticResource BoolToVisibility}}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="#FFEFF6FF"/>
+                            <Setter Property="BorderBrush" Value="#FFBFDBFE"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StatusTone}" Value="Success">
+                                    <Setter Property="Background" Value="#FFECFDF5"/>
+                                    <Setter Property="BorderBrush" Value="#FFA7F3D0"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StatusTone}" Value="Error">
+                                    <Setter Property="Background" Value="#FFFEF2F2"/>
+                                    <Setter Property="BorderBrush" Value="#FFFECACA"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasActiveHint}" Value="True">
+                                    <Setter Property="Background" Value="#FFEEF2FF"/>
+                                    <Setter Property="BorderBrush" Value="#FFC7D2FE"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <StackPanel Visibility="{Binding HasActiveHint, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{Binding HintHeading}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="#FF4338CA"/>
+                            <TextBlock Text="{Binding HintSummary}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="#FF1E1B4B"
                                        TextWrapping="Wrap"
-                                       FontSize="13"
-                                       LineHeight="19"
-                                       Visibility="{Binding IsStatusVisible, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="#FF1E40AF"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding StatusTone}" Value="Success">
-                                                <Setter Property="Foreground" Value="#FF047857"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding StatusTone}" Value="Error">
-                                                <Setter Property="Foreground" Value="#FFB91C1C"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                                       Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding HintExplanation}"
+                                       FontSize="12.5"
+                                       Foreground="#FF312E81"
+                                       TextWrapping="Wrap"
+                                       LineHeight="17"
+                                       Margin="0,4,0,0"/>
+                            <Button Content="Apply step"
+                                    Command="{Binding ApplyHintCommand}"
+                                    Style="{StaticResource AccentButton}"
+                                    HorizontalAlignment="Left"
+                                    Padding="14,6"
+                                    FontSize="13"
+                                    Margin="0,8,0,0"
+                                    ToolTip="Play this step for me. Undo takes it back."/>
                         </StackPanel>
-                    </Border>
-
-                    <TextBlock Text="NEW GAME" Style="{StaticResource SectionHeader}"/>
-                    <ListBox x:Name="DifficultyList"
-                             ItemsSource="{Binding Difficulties}"
-                             SelectedItem="{Binding SelectedDifficulty, Mode=TwoWay}"
-                             ItemContainerStyle="{StaticResource DifficultyItem}"
-                             AutomationProperties.Name="Difficulty"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             Margin="-2,0,-2,0"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             ScrollViewer.VerticalScrollBarVisibility="Disabled">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="3"/>
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Name}" HorizontalAlignment="Center"/>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                    <TextBlock Text="{Binding SelectedDifficulty.Description}"
-                               FontSize="12"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               TextWrapping="Wrap"
-                               Margin="2,5,0,7"/>
-                    <Button Content="New game" Command="{Binding NewGameCommand}" Style="{StaticResource AccentButton}"/>
-
-                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
-
-                    <TextBlock Text="DAILY PUZZLE" Style="{StaticResource SectionHeader}"/>
-                    <Button Content="Play today's daily"
-                            Command="{Binding PlayTodayCommand}"
-                            Style="{StaticResource BaseButton}"
-                            ToolTip="Play today's puzzle at the selected difficulty. Same puzzle for everyone."/>
-                    <TextBlock Text="Archive · recent days at the selected level"
-                               FontSize="11"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               Margin="2,5,0,2"/>
-                    <ItemsControl ItemsSource="{Binding DailyArchiveDays}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="2"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Command="{Binding DataContext.PlayDailyCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                        CommandParameter="{Binding}"
-                                        Style="{StaticResource BaseButton}"
-                                        Padding="4,5"
-                                        Margin="2"
-                                        FontSize="12">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Label}" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="{Binding Status}" FontSize="10" HorizontalAlignment="Center">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Completed}" Value="True">
-                                                            <Setter Property="Foreground" Value="#FF047857"/>
-                                                            <Setter Property="FontWeight" Value="SemiBold"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
-                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
-
-                    <TextBlock Text="SAVED GAMES" Style="{StaticResource SectionHeader}"/>
-                    <Button Content="Save current game"
-                            Command="{Binding SaveGameCommand}"
-                            Style="{StaticResource BaseButton}"/>
-                    <TextBlock Text="No saved games yet."
-                               FontSize="12"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               Margin="2,5,0,0"
-                               Visibility="{Binding HasNoSavedGames, Converter={StaticResource BoolToVisibility}}"/>
-                    <ItemsControl ItemsSource="{Binding SavedGames}" Margin="0,4,0,0">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="#FFF8FAFC"
-                                        BorderBrush="{StaticResource BorderBrushSoft}"
-                                        BorderThickness="1"
-                                        CornerRadius="8"
-                                        Padding="8,6"
-                                        Margin="0,2">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" Margin="0,0,6,0">
-                                            <TextBlock Text="{Binding Title}"
-                                                       FontSize="12"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{StaticResource TextPrimaryBrush}"
-                                                       TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Detail}"
-                                                       FontSize="10.5"
-                                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                                       TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                        <Button Grid.Column="1"
-                                                Content="Load"
-                                                Command="{Binding DataContext.LoadSavedGameCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                                CommandParameter="{Binding}"
-                                                Style="{StaticResource BaseButton}"
-                                                Padding="8,4"
-                                                Margin="0,0,4,0"
-                                                FontSize="11.5"/>
-                                        <Button Grid.Column="2"
-                                                Content="Delete"
-                                                Command="{Binding DataContext.DeleteSavedGameCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                                CommandParameter="{Binding}"
-                                                Style="{StaticResource BaseButton}"
-                                                Padding="8,4"
-                                                FontSize="11.5"/>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
-                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
-
-                    <TextBlock Text="STATISTICS" Style="{StaticResource SectionHeader}"/>
-                    <TextBlock Text="{Binding GamesStatText}"
-                               FontSize="12"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding DailyStatText}"
-                               FontSize="12"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               TextWrapping="Wrap"
-                               Margin="0,2,0,0"/>
-                    <TextBlock Text="{Binding StreakStatText}"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               TextWrapping="Wrap"
-                               Margin="0,2,0,4"/>
-                    <ItemsControl ItemsSource="{Binding DifficultyStats}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="#FFF8FAFC"
-                                        BorderBrush="{StaticResource BorderBrushSoft}"
-                                        BorderThickness="1"
-                                        CornerRadius="6"
-                                        Padding="6,3"
-                                        Margin="0,2,4,2">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Name}"
-                                                   FontSize="11"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"/>
-                                        <TextBlock Text="{Binding Count}"
-                                                   FontSize="11"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                                   Margin="5,0,0,0"/>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
-                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
-
-                    <TextBlock Text="MANUAL ENTRY" Style="{StaticResource SectionHeader}"/>
-                    <Grid>
-                        <Button Content="Enter a puzzle by hand" Command="{Binding ManualEntryCommand}">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource BaseButton}">
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   TextWrapping="Wrap"
+                                   FontSize="13"
+                                   LineHeight="19"
+                                   Visibility="{Binding IsStatusVisible, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#FF1E40AF"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsEnteringPuzzle}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        <DataTrigger Binding="{Binding StatusTone}" Value="Success">
+                                            <Setter Property="Foreground" Value="#FF047857"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding StatusTone}" Value="Error">
+                                            <Setter Property="Foreground" Value="#FFB91C1C"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </Button.Style>
-                        </Button>
-                        <Button Content="Start solving"
-                                Command="{Binding StartSolvingCommand}"
-                                Style="{StaticResource AccentButton}"
-                                Visibility="{Binding IsEnteringPuzzle, Converter={StaticResource BoolToVisibility}}"/>
-                    </Grid>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
 
-                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
+                <Grid Grid.Row="2" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton Grid.Column="0"
+                                  Content="Play"
+                                  IsChecked="{Binding IsPlayTabActive, Mode=TwoWay}"
+                                  Command="{Binding ShowPlayTabCommand}"
+                                  Style="{StaticResource ModeToggle}"
+                                  AutomationProperties.Name="Current game controls"
+                                  ToolTip="Type digits, use hints, undo, and color the board."/>
+                    <ToggleButton Grid.Column="2"
+                                  Content="Puzzles"
+                                  IsChecked="{Binding IsPuzzlesTabActive, Mode=TwoWay}"
+                                  Command="{Binding ShowPuzzlesTabCommand}"
+                                  Style="{StaticResource ModeToggle}"
+                                  AutomationProperties.Name="Puzzles, archive, saved games, and statistics"
+                                  ToolTip="New games, daily archive, saved games, statistics, and manual entry."/>
+                </Grid>
 
-                    <TextBlock Text="INPUT" Style="{StaticResource SectionHeader}"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="8"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <ToggleButton Grid.Column="0"
-                                      Content="Pencil marks  (P)"
-                                      IsChecked="{Binding IsPencilMode, Mode=OneWay}"
-                                      IsEnabled="{Binding CanUsePencilMode}"
-                                      Command="{Binding TogglePencilCommand}"
-                                      Style="{StaticResource ModeToggle}"/>
-                        <Button Grid.Column="2"
-                                Content="Erase  (Del)"
-                                Command="{Binding EraseCommand}"
-                                Style="{StaticResource BaseButton}"/>
-                    </Grid>
-                    <TextBlock Text="{Binding ModeHint}"
-                               FontSize="12"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               TextWrapping="Wrap"
-                               Margin="2,4,0,4"/>
+                <Grid Grid.Row="3">
+                    <!-- PLAY: controls for the game currently on the board. -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Focusable="False"
+                                  Visibility="{Binding IsPlayTabActive, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Margin="0,0,12,0">
+                            <Border CornerRadius="10"
+                                    Padding="11,9"
+                                    BorderThickness="1"
+                                    Background="#FFEFF6FF"
+                                    BorderBrush="#FFBFDBFE"
+                                    Margin="0,0,0,8"
+                                    Visibility="{Binding IsEnteringPuzzle, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel>
+                                    <TextBlock Text="MANUAL ENTRY" Style="{StaticResource SectionHeader}"/>
+                                    <TextBlock Text="Type the puzzle's clues on the board or keypad, then lock them in."
+                                               FontSize="12"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap"/>
+                                    <Button Content="Start solving"
+                                            Command="{Binding StartSolvingCommand}"
+                                            Style="{StaticResource AccentButton}"
+                                            Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
 
-                    <UniformGrid Columns="3">
-                        <Button Content="1" Command="{Binding DigitCommand}" CommandParameter="1" Style="{StaticResource PadButton}"/>
-                        <Button Content="2" Command="{Binding DigitCommand}" CommandParameter="2" Style="{StaticResource PadButton}"/>
-                        <Button Content="3" Command="{Binding DigitCommand}" CommandParameter="3" Style="{StaticResource PadButton}"/>
-                        <Button Content="4" Command="{Binding DigitCommand}" CommandParameter="4" Style="{StaticResource PadButton}"/>
-                        <Button Content="5" Command="{Binding DigitCommand}" CommandParameter="5" Style="{StaticResource PadButton}"/>
-                        <Button Content="6" Command="{Binding DigitCommand}" CommandParameter="6" Style="{StaticResource PadButton}"/>
-                        <Button Content="7" Command="{Binding DigitCommand}" CommandParameter="7" Style="{StaticResource PadButton}"/>
-                        <Button Content="8" Command="{Binding DigitCommand}" CommandParameter="8" Style="{StaticResource PadButton}"/>
-                        <Button Content="9" Command="{Binding DigitCommand}" CommandParameter="9" Style="{StaticResource PadButton}"/>
-                    </UniformGrid>
+                            <TextBlock Text="INPUT" Style="{StaticResource SectionHeader}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ToggleButton Grid.Column="0"
+                                              Content="Pencil marks  (P)"
+                                              IsChecked="{Binding IsPencilMode, Mode=OneWay}"
+                                              IsEnabled="{Binding CanUsePencilMode}"
+                                              Command="{Binding TogglePencilCommand}"
+                                              Style="{StaticResource ModeToggle}"/>
+                                <Button Grid.Column="2"
+                                        Content="Erase  (Del)"
+                                        Command="{Binding EraseCommand}"
+                                        Style="{StaticResource BaseButton}"/>
+                            </Grid>
+                            <TextBlock Text="{Binding ModeHint}"
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="2,4,0,4"/>
 
-                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
+                            <UniformGrid Columns="3">
+                                <Button Content="1" Command="{Binding DigitCommand}" CommandParameter="1" Style="{StaticResource PadButton}"/>
+                                <Button Content="2" Command="{Binding DigitCommand}" CommandParameter="2" Style="{StaticResource PadButton}"/>
+                                <Button Content="3" Command="{Binding DigitCommand}" CommandParameter="3" Style="{StaticResource PadButton}"/>
+                                <Button Content="4" Command="{Binding DigitCommand}" CommandParameter="4" Style="{StaticResource PadButton}"/>
+                                <Button Content="5" Command="{Binding DigitCommand}" CommandParameter="5" Style="{StaticResource PadButton}"/>
+                                <Button Content="6" Command="{Binding DigitCommand}" CommandParameter="6" Style="{StaticResource PadButton}"/>
+                                <Button Content="7" Command="{Binding DigitCommand}" CommandParameter="7" Style="{StaticResource PadButton}"/>
+                                <Button Content="8" Command="{Binding DigitCommand}" CommandParameter="8" Style="{StaticResource PadButton}"/>
+                                <Button Content="9" Command="{Binding DigitCommand}" CommandParameter="9" Style="{StaticResource PadButton}"/>
+                            </UniformGrid>
 
-                    <TextBlock Text="ACTIONS" Style="{StaticResource SectionHeader}"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="56"/>
-                            <ColumnDefinition Width="8"/>
-                            <ColumnDefinition Width="56"/>
-                            <ColumnDefinition Width="8"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Content="Undo" Command="{Binding UndoCommand}" Style="{StaticResource BaseButton}" Padding="8,8" ToolTip="Undo (Ctrl+Z)"/>
-                        <Button Grid.Column="2" Content="Redo" Command="{Binding RedoCommand}" Style="{StaticResource BaseButton}" Padding="8,8" ToolTip="Redo (Ctrl+Y)"/>
-                        <Button Grid.Column="4"
-                                Content="Check for mistakes"
-                                Command="{Binding CheckCommand}"
-                                Style="{StaticResource BaseButton}"
-                                Padding="8,8"
-                                FontSize="13.5"
-                                FontWeight="SemiBold"
-                                ToolTip="Look for duplicate digits in any row, column, or box."/>
-                    </Grid>
-                    <Grid Margin="0,8,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="8"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="8"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0"
-                                Content="Hint  (H)"
-                                Command="{Binding HintCommand}"
-                                Style="{StaticResource AccentButton}"
-                                Padding="12,8"
-                                FontSize="13"
-                                ToolTip="Suggest the simplest next step (H)"/>
-                        <Button Grid.Column="2"
-                                Content="Clear entries"
-                                Command="{Binding RestartCommand}"
-                                Style="{StaticResource BaseButton}"
-                                Padding="6,8"
-                                FontSize="13"
-                                ToolTip="Clear your entries and pencil marks; the clues stay."/>
-                        <Button Grid.Column="4"
-                                Content="Reveal solution"
-                                Click="OnRevealClick"
-                                Style="{StaticResource BaseButton}"
-                                Padding="6,8"
-                                FontSize="13"
-                                ToolTip="Fill in the full solution. Can be undone."/>
-                    </Grid>
+                            <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
 
-                    <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
+                            <TextBlock Text="ACTIONS" Style="{StaticResource SectionHeader}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="56"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="56"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Content="Undo" Command="{Binding UndoCommand}" Style="{StaticResource BaseButton}" Padding="8,8" ToolTip="Undo (Ctrl+Z)"/>
+                                <Button Grid.Column="2" Content="Redo" Command="{Binding RedoCommand}" Style="{StaticResource BaseButton}" Padding="8,8" ToolTip="Redo (Ctrl+Y)"/>
+                                <Button Grid.Column="4"
+                                        Content="Check for mistakes"
+                                        Command="{Binding CheckCommand}"
+                                        Style="{StaticResource BaseButton}"
+                                        Padding="8,8"
+                                        FontSize="13.5"
+                                        FontWeight="SemiBold"
+                                        ToolTip="Look for duplicate digits in any row, column, or box."/>
+                            </Grid>
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0"
+                                        Content="Hint  (H)"
+                                        Command="{Binding HintCommand}"
+                                        Style="{StaticResource AccentButton}"
+                                        Padding="12,8"
+                                        FontSize="13"
+                                        ToolTip="Suggest the simplest next step (H)"/>
+                                <Button Grid.Column="2"
+                                        Content="Clear entries"
+                                        Command="{Binding RestartCommand}"
+                                        Style="{StaticResource BaseButton}"
+                                        Padding="6,8"
+                                        FontSize="13"
+                                        ToolTip="Clear your entries and pencil marks; the clues stay."/>
+                                <Button Grid.Column="4"
+                                        Content="Reveal solution"
+                                        Click="OnRevealClick"
+                                        Style="{StaticResource BaseButton}"
+                                        Padding="6,8"
+                                        FontSize="13"
+                                        ToolTip="Fill in the full solution. Can be undone."/>
+                            </Grid>
 
-                    <TextBlock Text="COLORING" Style="{StaticResource SectionHeader}"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="8"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <ToggleButton Grid.Column="0"
-                                      Content="Cells  (C)"
-                                      IsChecked="{Binding IsCellColoringActive, Mode=OneWay}"
-                                      Command="{Binding ToggleCellColoringCommand}"
-                                      Style="{StaticResource ModeToggle}"
-                                      FontSize="13"/>
-                        <ToggleButton Grid.Column="2"
-                                      Content="Candidates  (Shift+C)"
-                                      IsChecked="{Binding IsCandidateColoringActive, Mode=OneWay}"
-                                      Command="{Binding ToggleCandidateColoringCommand}"
-                                      Style="{StaticResource ModeToggle}"
-                                      FontSize="13"/>
-                    </Grid>
-                    <TextBlock Text="{Binding ColoringBrushDescription}"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               Margin="2,4,0,2"/>
-                    <TextBlock Text="Solid color"
-                               FontSize="11"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               Margin="2,2,0,1"/>
-                    <ItemsControl ItemsSource="{Binding SolidColorSwatches}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <ToggleButton Style="{StaticResource SwatchToggle}"
-                                              Background="{Binding Brush}"
-                                              ToolTip="{Binding Name}"
-                                              IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                              Command="{Binding DataContext.SelectColorCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                              CommandParameter="{Binding ColorIndex}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="Alternating pair"
-                               FontSize="11"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               Margin="2,4,0,1"/>
-                    <ItemsControl ItemsSource="{Binding AlternatingColorPairs}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <ToggleButton Style="{StaticResource SwatchToggle}"
-                                              Width="46"
-                                              Background="{Binding PreviewBrush}"
-                                              ToolTip="{Binding Name}"
-                                              IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                              Command="{Binding DataContext.SelectAlternatingCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                              CommandParameter="{Binding PairIndex}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Button Content="Clear colors"
-                            Command="{Binding ClearColorsCommand}"
-                            Style="{StaticResource BaseButton}"
-                            HorizontalAlignment="Left"
-                            Padding="10,5"
-                            FontSize="12.5"
-                            Margin="0,4,0,0"
-                            ToolTip="Remove all scratch cell and candidate colors (undoable)."/>
-                    <TextBlock Margin="2,4,0,0"
-                               FontSize="11"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               TextWrapping="Wrap"
-                               LineHeight="15"
-                               Text="Turn on Cells or Candidates, then click the board to paint. Click a painted target again with the same color to clear it. Alternating advances A/B after each new cell or candidate."/>
+                            <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
 
-                    <TextBlock Margin="0,8,0,0"
-                               FontSize="11"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               TextWrapping="Wrap"
-                               LineHeight="16"
-                               Text="Arrows move · 1–9 enter · P pencil · Del erases&#x0a;H hint · C/Shift+C coloring · Esc cancels/dismisses&#x0a;Ctrl+Z undo · Ctrl+Y redo"/>
-                </StackPanel>
-            </ScrollViewer>
+                            <TextBlock Text="COLORING" Style="{StaticResource SectionHeader}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ToggleButton Grid.Column="0"
+                                              Content="Cells  (C)"
+                                              IsChecked="{Binding IsCellColoringActive, Mode=OneWay}"
+                                              Command="{Binding ToggleCellColoringCommand}"
+                                              Style="{StaticResource ModeToggle}"
+                                              FontSize="13"/>
+                                <ToggleButton Grid.Column="2"
+                                              Content="Candidates  (Shift+C)"
+                                              IsChecked="{Binding IsCandidateColoringActive, Mode=OneWay}"
+                                              Command="{Binding ToggleCandidateColoringCommand}"
+                                              Style="{StaticResource ModeToggle}"
+                                              FontSize="13"/>
+                            </Grid>
+                            <TextBlock Text="{Binding ColoringBrushDescription}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       Margin="2,4,0,2"/>
+                            <TextBlock Text="Solid color"
+                                       FontSize="11"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="2,2,0,1"/>
+                            <ItemsControl ItemsSource="{Binding SolidColorSwatches}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <ToggleButton Style="{StaticResource SwatchToggle}"
+                                                      Background="{Binding Brush}"
+                                                      ToolTip="{Binding Name}"
+                                                      IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                      Command="{Binding DataContext.SelectColorCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                      CommandParameter="{Binding ColorIndex}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Alternating pair"
+                                       FontSize="11"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="2,4,0,1"/>
+                            <ItemsControl ItemsSource="{Binding AlternatingColorPairs}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <ToggleButton Style="{StaticResource SwatchToggle}"
+                                                      Width="46"
+                                                      Background="{Binding PreviewBrush}"
+                                                      ToolTip="{Binding Name}"
+                                                      IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                      Command="{Binding DataContext.SelectAlternatingCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                      CommandParameter="{Binding PairIndex}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="Clear colors"
+                                    Command="{Binding ClearColorsCommand}"
+                                    Style="{StaticResource BaseButton}"
+                                    HorizontalAlignment="Left"
+                                    Padding="10,5"
+                                    FontSize="12.5"
+                                    Margin="0,4,0,0"
+                                    ToolTip="Remove all scratch cell and candidate colors (undoable)."/>
+                            <TextBlock Margin="2,4,0,0"
+                                       FontSize="11"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       LineHeight="15"
+                                       Text="Turn on Cells or Candidates, then click the board to paint. Click a painted target again with the same color to clear it. Alternating advances A/B after each new cell or candidate."/>
+
+                            <TextBlock Margin="0,8,0,0"
+                                       FontSize="11"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       LineHeight="16"
+                                       Text="Arrows move · 1–9 enter · P pencil · Del erases&#x0a;H hint · C/Shift+C coloring · Esc cancels/dismisses&#x0a;Ctrl+Z undo · Ctrl+Y redo"/>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- PUZZLES: start/load games, daily archive, stats, and manual entry. -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Focusable="False"
+                                  Visibility="{Binding IsPuzzlesTabActive, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="NEW GAME" Style="{StaticResource SectionHeader}"/>
+                            <ListBox x:Name="DifficultyList"
+                                     ItemsSource="{Binding Difficulties}"
+                                     SelectedItem="{Binding SelectedDifficulty, Mode=TwoWay}"
+                                     ItemContainerStyle="{StaticResource DifficultyItem}"
+                                     AutomationProperties.Name="Difficulty"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Margin="-2,0,-2,0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="3"/>
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="{Binding SelectedDifficulty.Description}"
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="2,5,0,7"/>
+                            <Button Content="New game" Command="{Binding NewGameCommand}" Style="{StaticResource AccentButton}"/>
+
+                            <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
+
+                            <TextBlock Text="DAILY PUZZLE" Style="{StaticResource SectionHeader}"/>
+                            <Button Content="Play today's daily"
+                                    Command="{Binding PlayTodayCommand}"
+                                    Style="{StaticResource BaseButton}"
+                                    ToolTip="Play today's puzzle at the selected difficulty. Same puzzle for everyone."/>
+                            <TextBlock Text="Archive · recent days at the selected level"
+                                       FontSize="11"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="2,5,0,2"/>
+                            <ItemsControl ItemsSource="{Binding DailyArchiveDays}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Command="{Binding DataContext.PlayDailyCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource BaseButton}"
+                                                Padding="4,5"
+                                                Margin="2"
+                                                FontSize="12">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Label}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Status}" FontSize="10" HorizontalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Completed}" Value="True">
+                                                                    <Setter Property="Foreground" Value="#FF047857"/>
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
+
+                            <TextBlock Text="SAVED GAMES" Style="{StaticResource SectionHeader}"/>
+                            <Button Content="Save current game"
+                                    Command="{Binding SaveGameCommand}"
+                                    Style="{StaticResource BaseButton}"/>
+                            <TextBlock Text="No saved games yet."
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="2,5,0,0"
+                                       Visibility="{Binding HasNoSavedGames, Converter={StaticResource BoolToVisibility}}"/>
+                            <ItemsControl ItemsSource="{Binding SavedGames}" Margin="0,4,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#FFF8FAFC"
+                                                BorderBrush="{StaticResource BorderBrushSoft}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="8,6"
+                                                Margin="0,2">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                                    <TextBlock Text="{Binding Title}"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Detail}"
+                                                               FontSize="10.5"
+                                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                                               TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="1"
+                                                        Content="Load"
+                                                        Command="{Binding DataContext.LoadSavedGameCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                        CommandParameter="{Binding}"
+                                                        Style="{StaticResource BaseButton}"
+                                                        Padding="8,4"
+                                                        Margin="0,0,4,0"
+                                                        FontSize="11.5"/>
+                                                <Button Grid.Column="2"
+                                                        Content="Delete"
+                                                        Command="{Binding DataContext.DeleteSavedGameCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                        CommandParameter="{Binding}"
+                                                        Style="{StaticResource BaseButton}"
+                                                        Padding="8,4"
+                                                        FontSize="11.5"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
+
+                            <TextBlock Text="STATISTICS" Style="{StaticResource SectionHeader}"/>
+                            <TextBlock Text="{Binding GamesStatText}"
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding DailyStatText}"
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding StreakStatText}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,2,0,4"/>
+                            <ItemsControl ItemsSource="{Binding DifficultyStats}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#FFF8FAFC"
+                                                BorderBrush="{StaticResource BorderBrushSoft}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Padding="6,3"
+                                                Margin="0,2,4,2">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}"
+                                                           FontSize="11"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"/>
+                                                <TextBlock Text="{Binding Count}"
+                                                           FontSize="11"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                                           Margin="5,0,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
+
+                            <TextBlock Text="MANUAL ENTRY" Style="{StaticResource SectionHeader}"/>
+                            <Grid>
+                                <Button Content="Enter a puzzle by hand" Command="{Binding ManualEntryCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource BaseButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsEnteringPuzzle}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="Start solving"
+                                        Command="{Binding StartSolvingCommand}"
+                                        Style="{StaticResource AccentButton}"
+                                        Visibility="{Binding IsEnteringPuzzle, Converter={StaticResource BoolToVisibility}}"/>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
         </Border>
     </Grid>
 </Window>

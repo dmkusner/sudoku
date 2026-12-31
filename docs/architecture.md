@@ -224,6 +224,12 @@ coloring work.
 
 ## Daily puzzles, saved games, statistics, and streaks (M7)
 
+- **Side-panel tabs** — the right-hand panel keeps the title and hint/status card
+  fixed at the top and splits the rest into two tabs: **Play** (input keypad,
+  actions, and coloring for the current game) and **Puzzles** (difficulty/new
+  game, daily puzzle and archive, saved games, statistics, and manual entry).
+  Starting or loading a game switches to Play automatically. Both tab contents
+  scroll independently with a right-side gutter reserved for the scrollbar.
 - **Daily archive** — `DailyArchive.RecentDates(today)` lists 14 recent dates
   newest first (today through 13 days back), and `Label` formats Today, Yesterday,
   or a date. The WPF side panel offers **Play today's daily** plus a two-column
