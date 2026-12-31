@@ -10,7 +10,7 @@ See [docs/product.md](docs/product.md) for the vision and roadmap,
 
 ## Status
 
-Milestones **M1–M4 — logic core, generation, playable WPF shell, and hint UI**:
+Milestones **M1–M5 — logic core, generation, playable WPF shell, hint UI, and coloring tools**:
 puzzle parsing, consistency checking, exact solver, simplest-first logical solver,
 techniques from Naked/Hidden Singles through Locked Candidates and naked/hidden
 pairs, triples, and quads, a technique-based difficulty rater, a deterministic
@@ -18,10 +18,12 @@ seeded puzzle generator with daily-puzzle seeds, and a desktop app with a
 custom-drawn board, generated puzzles in four provisional difficulty bands, manual
 puzzle entry, pencil marks, on-demand mistake checking, undo/redo, and hints: the
 simplest next step with a plain-English explanation, evidence/conclusion highlights
-on the board, an undoable **Apply step**, and an undoable **Reveal solution**.
+on the board, an undoable **Apply step**, and an undoable **Reveal solution**. Coloring tools provide a palette of
+solid colors and alternating two-color pairs for both cells and individual
+candidates, supporting coloring chains and traps as scratch work alongside hints.
 
-Coloring, the full nine-level ladder, daily puzzles/archive, and tutorials arrive
-in later milestones.
+The full nine-level ladder, daily puzzles/archive, and tutorials arrive in later
+milestones.
 
 ## Layout
 
@@ -50,9 +52,11 @@ Run the app (Windows only, since it is WPF):
 
 Controls: arrow keys move the selection; `1`–`9` enter a digit (value or pencil mark
 depending on the mode); `P` toggles pencil marks; `Delete` / `Backspace` / `0` erase;
-`H` asks for a hint, `Esc` dismisses it; `Ctrl+Z` undo, `Ctrl+Y` redo. The side panel
-has the same actions as buttons, plus `Check for mistakes` (duplicate-digit check on
-demand), `New game`, `Enter a puzzle by hand`, `Clear entries`, and `Reveal solution`.
+`H` asks for a hint, `Esc` cancels coloring or dismisses the hint; `C` toggles cell
+coloring, `Shift+C` toggles candidate coloring; `Ctrl+Z` undo, `Ctrl+Y` redo. The side
+panel has the same actions as buttons, plus the color palette, `Check for mistakes`
+(duplicate-digit check on demand), `New game`, `Enter a puzzle by hand`, `Clear entries`,
+and `Reveal solution`.
 Filled player values are blue, clues are dark, pencil marks are small grey digits,
 and conflicts found by a check are highlighted red. A hint is explained in the card
 at the top of the panel and drawn on the board: amber marks the evidence, green marks

@@ -39,9 +39,10 @@ public sealed class GameSession
     private readonly bool[] _givens = new bool[Board.CellCount];
     private readonly ushort[] _marks = new ushort[Board.CellCount];
 
-    // Cell background colors for inference chains (0xff808080 by default for uncolored)
-    private readonly uint[] _cellColors = [.. Array.ConvertAll(new uint[Board.CellCount], _ => 0xff808080u)];
-    private uint _selectedCellColor { get; set; } = 0xff2563eb;
+    // Player scratch coloring: index into ColoringPalette.Pairs' colors, -1 = uncolored.
+    // Cell colors live in _cellColors[cell]; candidate colors in _candidateColors[cell * 9 + digit - 1].
+    private readonly int[] _cellColors = CreateUncolored(Board.CellCount);
+    private readonly int[] _candidateColors = CreateUncolored(Board.CellCount * Board.Size);
 
     // Candidates ruled out by applied hints. Kept so later hint searches build on earlier
     // deductions instead of recomputing them from scratch; part of undo/redo history.
@@ -49,9 +50,6 @@ public sealed class GameSession
     private readonly List<Snapshot> _undo = [];
     private readonly List<Snapshot> _redo = [];
     private HashSet<int> _conflictCells = [];
-
-    private ColoringState? _coloring;
-    private HighlightMode _currentHighlightMode = HighlightMode.Alternating;
 
     /// <summary>An empty, editable board in normal play.</summary>
     public GameSession()
@@ -92,12 +90,6 @@ public sealed class GameSession
     /// <summary>Cells taking part in a conflict reported by the last <see cref="Check"/>.</summary>
     public IReadOnlySet<int> ConflictCells => _conflictCells;
 
-    /// <summary>Current coloring state, or null when no color is being used.</summary>
-    public ColoringState? Coloring { get => _coloring; set => _coloring = value; }
-
-    /// <summary>True if some cells are being highlighted for coloring.</summary>
-    public void SetHighlightMode(HighlightMode mode) => _currentHighlightMode = mode;
-
     /// <summary>
     /// The hint currently on display, or null. Only ever holds an available step; it is
     /// cleared by any board change, by undo/redo, by <see cref="ApplyHint"/>, and by
@@ -136,11 +128,45 @@ public sealed class GameSession
         return _givens[cellIndex];
     }
 
-    /// <summary>The player-applied background color for a cell (or default if uncolored).&gt;/summary&gt;
-    public uint CellColorAt(int cellIndex)
+    /// <summary>The player's palette color index for a cell, or null when the cell is uncolored.</summary>
+    public int? CellColorAt(int cellIndex)
     {
         ValidateCellIndex(cellIndex);
-        return _cellColors[cellIndex];
+        return _cellColors[cellIndex] < 0 ? null : _cellColors[cellIndex];
+    }
+
+    /// <summary>The player's palette color index for a candidate, or null when it is uncolored.</summary>
+    public int? CandidateColorAt(int cellIndex, int digit)
+    {
+        ValidateCellIndex(cellIndex);
+        ValidateDigit(digit);
+        int color = _candidateColors[CandidateColorSlot(cellIndex, digit)];
+        return color < 0 ? null : color;
+    }
+
+    /// <summary>True when at least one cell or candidate has a player color.</summary>
+    public bool HasColoring
+    {
+        get
+        {
+            foreach (int color in _cellColors)
+            {
+                if (color >= 0)
+                {
+                    return true;
+                }
+            }
+
+            foreach (int color in _candidateColors)
+            {
+                if (color >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
     public bool IsEmpty(int cellIndex) => ValueAt(cellIndex) == 0;
@@ -161,6 +187,7 @@ public sealed class GameSession
         Array.Clear(_givens);
         Array.Clear(_marks);
         Array.Clear(_eliminations);
+        ClearColoringArrays();
         for (int cell = 0; cell < Board.CellCount; cell++)
         {
             int value = puzzle.ValueAt(cell);
@@ -185,6 +212,7 @@ public sealed class GameSession
         Array.Clear(_givens);
         Array.Clear(_marks);
         Array.Clear(_eliminations);
+        ClearColoringArrays();
         Phase = GamePhase.EnteringPuzzle;
         Mode = EntryMode.Value;
         ResetHistory();
@@ -368,13 +396,14 @@ public sealed class GameSession
             return false;
         }
 
-        if (!HasPlayerWork)
+        if (!HasPlayerWork && !HasColoring)
         {
             return false;
         }
 
         PushUndo();
         Array.Clear(_eliminations);
+        ClearColoringArrays();
         for (int cell = 0; cell < Board.CellCount; cell++)
         {
             if (!_givens[cell])
@@ -399,8 +428,13 @@ public sealed class GameSession
         _redo.Add(Capture());
         Snapshot previous = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
+        bool boardChanged = ChangesBoard(previous);
         Restore(previous);
-        ClearTransientState();
+        if (boardChanged)
+        {
+            ClearTransientState();
+        }
+
         return true;
     }
 
@@ -414,8 +448,13 @@ public sealed class GameSession
         _undo.Add(Capture());
         Snapshot next = _redo[^1];
         _redo.RemoveAt(_redo.Count - 1);
+        bool boardChanged = ChangesBoard(next);
         Restore(next);
-        ClearTransientState();
+        if (boardChanged)
+        {
+            ClearTransientState();
+        }
+
         return true;
     }
 
@@ -583,6 +622,7 @@ public sealed class GameSession
 
         PushUndo();
         Array.Clear(_eliminations);
+        ClearColoringArrays();
         for (int cell = 0; cell < Board.CellCount; cell++)
         {
             _marks[cell] = 0;
@@ -644,7 +684,9 @@ public sealed class GameSession
         (int[])_values.Clone(),
         (bool[])_givens.Clone(),
         (ushort[])_marks.Clone(),
-        (ushort[])_eliminations.Clone());
+        (ushort[])_eliminations.Clone(),
+        (int[])_cellColors.Clone(),
+        (int[])_candidateColors.Clone());
 
     private void Restore(Snapshot snapshot)
     {
@@ -652,6 +694,25 @@ public sealed class GameSession
         Array.Copy(snapshot.Givens, _givens, Board.CellCount);
         Array.Copy(snapshot.Marks, _marks, Board.CellCount);
         Array.Copy(snapshot.Eliminations, _eliminations, Board.CellCount);
+        Array.Copy(snapshot.CellColors, _cellColors, Board.CellCount);
+        Array.Copy(snapshot.CandidateColors, _candidateColors, _candidateColors.Length);
+    }
+
+    /// <summary>True when restoring the snapshot would change the puzzle state (not just scratch colors).</summary>
+    private bool ChangesBoard(Snapshot snapshot)
+    {
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            if (_values[cell] != snapshot.Values[cell]
+                || _givens[cell] != snapshot.Givens[cell]
+                || _marks[cell] != snapshot.Marks[cell]
+                || _eliminations[cell] != snapshot.Eliminations[cell])
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void PushUndo()
@@ -682,248 +743,153 @@ public sealed class GameSession
     {
         ClearValidation();
         ClearHint();
-        ResetColoring();
-    }
-
-    /// <summary>Color pairs for highlighting groups (each pair defines two alternating colors).</summary>
-    private static readonly IReadOnlyList<(uint Background, uint Foreground)> _staticCollection = new[]
-    {
-        ((uint)0xFFE5C1, (uint)0xFF9E36), // Peach/Orange (yellow/orange-ish)
-        ((uint)0xFFBDE8, (uint)0xFF40E0), // Pink/Purple
-        ((uint)0xFFD4F5, (uint)0xFF00AA), // Mint/Purple
-        ((uint)0xB5EAD7, (uint)0x69C0FF), // Teal/Blue
-        ((uint)0xC1F0C1, (uint)0x32CD32), // Green/Lime
-        ((uint)0xF5D5B5, (uint)0x8B4513), // Brown/Tan
-        ((uint)0xD8BFD8, (uint)0x9400D3), // Plum/Violet
-    };
-
-    /// <summary>Default color for groups (when not explicitly set, used for Same mode or first phase of Alternating).</summary>
-    private static readonly uint DefaultHighlightColor = _staticCollection[0].Background;
-
-    /// <summary>
-    /// Represents a cell highlighting group where cells share the same color or alternate colors.
-    /// </summary>
-    public sealed class CellHighlightGroup
-    {
-
-
-        /// <summary>The list of cell indices in this highlight group.&lt;/summary&gt;
-        private List<int> _cells = [];
-        
-        /// <summary>The highlight color to use for this group. Can be overridden by HighlightColorIndex.</summary>
-        public uint? Color { get; set; } = DefaultHighlightColor;
-        
-        /// <summary>Index into HighlightColorPairs to use as default color (0-based). -1 means use Color or DefaultHighlightColor.</summary>
-        public int HighlightColorIndex { get; set; } = -1;
-
-        public HighlightMode Mode { get; init; }
-        public List<int> Cells { get => _cells; set => _cells = value.ToList(); }
-    }
-
-    private List<CellHighlightGroup> _highlightGroups = [];
-    public IReadOnlyList<CellHighlightGroup> HighlightGroups => _highlightGroups;
-
-    /// <summary>Cleans up temporary state after a board change.</summary>
-
-    /// <summary>
-    /// Toggles highlighting on the selected cell. If already highlighted, removes it.
-    /// Default mode is alternating (for trap coloring and advanced techniques).
-    /// </summary>
-    public bool ToggleCellHighlighting()
-    {
-        if (_highlightGroups.Count == 0)
-        {
-            // Start new highlighting with the current mode
-            var group = new CellHighlightGroup
-            {
-                Mode = _currentHighlightMode,
-                Color = DefaultHighlightColor,
-                HighlightColorIndex = _currentHighlightMode == HighlightMode.Alternating ? 0 : -1,
-                Cells = [SelectedCell]
-            };
-            _highlightGroups.Add(group);
-            return true;
-        }
-
-        var existingGroup = _highlightGroups.FirstOrDefault(g => g.Cells.Contains(SelectedCell));
-        if (existingGroup != null)
-        {
-            // Remove cell from group
-            existingGroup.Cells.Remove(SelectedCell);
-            if (existingGroup.Cells.Count == 0)
-            {
-                _highlightGroups.Remove(existingGroup);
-            }
-            return true;
-        }
-        else
-        {
-            // Add new group for the selected cell with current mode
-            _highlightGroups.Add(new CellHighlightGroup
-            {
-                Mode = _currentHighlightMode,
-                Color = DefaultHighlightColor,
-                HighlightColorIndex = _currentHighlightMode == HighlightMode.Alternating ? 0 : -1,
-                Cells = [SelectedCell]
-            });
-            return true;
-        }
     }
 
     /// <summary>
-    /// Toggles highlighting on the given cell index. Returns whether highlighting was added or removed.
+    /// Paints (or unpaints, when the cell already has this color) one cell with a palette
+    /// color. A different existing color is replaced. Undoable.
     /// </summary>
-    public bool ToggleCellHighlighting(int cellIndex)
+    public bool ToggleCellColor(int cellIndex, int colorIndex)
     {
-        if (cellIndex < 0 || cellIndex >= Board.CellCount)
+        ValidateCellIndex(cellIndex);
+        ColoringPalette.ValidateColorIndex(colorIndex);
+
+        int next = _cellColors[cellIndex] == colorIndex ? -1 : colorIndex;
+        if (next == _cellColors[cellIndex])
+        {
             return false;
-
-        if (_highlightGroups.Count == 0)
-        {
-            // Start new highlighting with the current mode
-            var group = new CellHighlightGroup
-            {
-                Mode = _currentHighlightMode,
-                Color = DefaultHighlightColor,
-                HighlightColorIndex = _currentHighlightMode == HighlightMode.Alternating ? 0 : -1,
-                Cells = [cellIndex]
-            };
-            _highlightGroups.Add(group);
-            return true;
         }
 
-        var existingGroup = _highlightGroups.FirstOrDefault(g => g.Cells.Contains(cellIndex));
-        if (existingGroup != null)
-        {
-            existingGroup.Cells.Remove(cellIndex);
-            if (existingGroup.Cells.Count == 0)
-            {
-                _highlightGroups.Remove(existingGroup);
-            }
-            return true;
-        }
-        else
-        {
-            _highlightGroups.Add(new CellHighlightGroup
-            {
-                Mode = _currentHighlightMode,
-                Color = DefaultHighlightColor,
-                HighlightColorIndex = _currentHighlightMode == HighlightMode.Alternating ? 0 : -1,
-                Cells = [cellIndex]
-            });
-            return true;
-        }
+        PushUndo();
+        _cellColors[cellIndex] = next;
+        return true;
     }
 
     /// <summary>
-    /// Applies a custom highlighting pattern for advanced techniques (e.g., trap coloring).
-    /// Specify mode and list of cell indices to highlight.
+    /// Paints (or unpaints, when the candidate already has this color) one candidate in an
+    /// empty cell with a palette color. A different existing color is replaced. Undoable.
+    /// Colored candidates are drawn even when the player has not added a pencil mark for them.
     /// </summary>
-    public void ApplyCustomHighlighting(HighlightMode mode, params int[] cells)
+    public bool ToggleCandidateColor(int cellIndex, int digit, int colorIndex)
     {
-        if (cells.Length == 0)
+        ValidateCellIndex(cellIndex);
+        ValidateDigit(digit);
+        ColoringPalette.ValidateColorIndex(colorIndex);
+
+        if (_values[cellIndex] != 0)
         {
-            ResetColoring();
-            return;
+            return false;
         }
 
-        _highlightGroups.Add(new CellHighlightGroup 
-        { 
-            Mode = mode, 
-            Color = DefaultHighlightColor,
-            HighlightColorIndex = -1,
-            Cells = [.. cells] 
-        });
+        int slot = CandidateColorSlot(cellIndex, digit);
+        int next = _candidateColors[slot] == colorIndex ? -1 : colorIndex;
+        if (next == _candidateColors[slot])
+        {
+            return false;
+        }
+
+        PushUndo();
+        _candidateColors[slot] = next;
+        return true;
     }
 
-    /// <summary>Turns on coloring for the current step's cells.</summary>
-    public void StartStepHighlighting(IReadOnlyList<int> cells)
+    /// <summary>
+    /// Paints a group of cells as one undoable action. <see cref="ColoringPattern.Solid"/>
+    /// gives every cell the first color of the pair; <see cref="ColoringPattern.Alternating"/>
+    /// alternates the pair's two colors in the order the cells are supplied. Duplicate cells
+    /// are ignored (after validation) and keep their first position in the sequence.
+    /// </summary>
+    public bool ColorCells(IReadOnlyList<int> cells, int pairIndex, ColoringPattern pattern)
     {
+        ArgumentNullException.ThrowIfNull(cells);
+        ColoringPalette.ValidatePairIndex(pairIndex);
         if (cells.Count == 0)
         {
-            return;
+            return false;
         }
 
-        ResetColoring();
-
-        // Sort cells and create highlighting groups
-        var sortedCells = cells.OrderBy(c => c).ToList();
-
-        if (sortedCells.Count == 0)
+        var distinctCells = new List<int>(cells.Count);
+        var seen = new HashSet<int>();
+        foreach (int cell in cells)
         {
-            return;
+            ValidateCellIndex(cell);
+            if (seen.Add(cell))
+            {
+                distinctCells.Add(cell);
+            }
         }
 
-        // For step highlighting, we want to color entire regions/connected components
-        // Use same-color mode for simplicity
-        var regionGroup = new CellHighlightGroup 
-        { 
-            Mode = HighlightMode.Same, 
-            Color = DefaultHighlightColor,
-            HighlightColorIndex = -1,
-            Cells = [.. sortedCells] 
-        };
-        _highlightGroups.Add(regionGroup);
-    }
-
-    /// <summary>Turns on coloring for the conflict cells from the last check.</summary>
-    public void StartConflictHighlighting()
-    {
-        if (_conflictCells.Count == 0)
+        int first = ColoringPalette.ColorIndex(pairIndex, 0);
+        int second = ColoringPalette.ColorIndex(pairIndex, 1);
+        var targets = new int[distinctCells.Count];
+        bool changes = false;
+        for (int i = 0; i < distinctCells.Count; i++)
         {
-            return;
+            int target = pattern == ColoringPattern.Alternating && i % 2 == 1 ? second : first;
+            targets[i] = target;
+            if (_cellColors[distinctCells[i]] != target)
+            {
+                changes = true;
+            }
         }
 
-        ResetColoring();
+        if (!changes)
+        {
+            return false;
+        }
 
-        // Apply same-color highlighting to all conflict cells (they're all the same color)
-        var conflictGroup = new CellHighlightGroup 
-        { 
-            Mode = HighlightMode.Same, 
-            Color = DefaultHighlightColor,
-            HighlightColorIndex = -1,
-            Cells = [.. _conflictCells] 
-        };
-        _highlightGroups.Add(conflictGroup);
+        PushUndo();
+        for (int i = 0; i < distinctCells.Count; i++)
+        {
+            _cellColors[distinctCells[i]] = targets[i];
+        }
+
+        return true;
     }
 
-    /// <summary>Access to highlighting color pairs for alternating mode rendering. Used by UI and internal systems.</summary>
-    public static IReadOnlyList<(uint Background, uint Foreground)> HighlightColorPairs => _staticCollection;
-
-    /// <summary>Turns off all coloring.</summary>
-    public void ClearHighlighting() => ResetColoring();
-
-    /// <summary>Resets the highlighting state, clearing all temporary data for undo/redo.</summary>
-    private void ResetColoring()
+    /// <summary>Removes all cell and candidate colors as one undoable action.</summary>
+    public bool ClearColors()
     {
-        // Clear highlight groups
-        _highlightGroups.Clear();
-        Coloring = null;
-    }
-}
+        if (!HasColoring)
+        {
+            return false;
+        }
 
-/// <summary>Enum representing different highlighting modes for groups.</summary>
-public enum HighlightMode
-{
-    Same,       // All cells in group have same color
-    Alternating, // Cells alternate between two colors (ABAB pattern)
+        PushUndo();
+        ClearColoringArrays();
+        return true;
+    }
+
+    private static int[] CreateUncolored(int length)
+    {
+        var colors = new int[length];
+        Array.Fill(colors, -1);
+        return colors;
+    }
+
+    private void ClearColoringArrays()
+    {
+        Array.Fill(_cellColors, -1);
+        Array.Fill(_candidateColors, -1);
+    }
+
+    private static int CandidateColorSlot(int cellIndex, int digit) =>
+        (cellIndex * Board.Size) + (digit - 1);
+
+    private static void ValidateDigit(int digit)
+    {
+        if (digit is < 1 or > 9)
+        {
+            throw new ArgumentOutOfRangeException(nameof(digit), digit, "A digit must be between 1 and 9.");
+        }
+    }
 }
 
 /// <summary>A snapshot of the board state for undo/redo history.</summary>
-public sealed record Snapshot(int[] Values, bool[] Givens, ushort[] Marks, ushort[] Eliminations);
-
-/// <summary>Internal class to hold coloring state including current highlighting configuration and snapshot stack.</summary>
-public sealed class ColoringState
-{
-    /// <summary>Snapshot of board state before applying highlighting change.</summary>
-    public Snapshot? PreSnapshot { get; set; }
-
-    /// <summary>Snapshot of board state after applying highlighting change (for redo).</summary>
-    public Snapshot? PostSnapshot { get; set; }
-
-    /// <summary>True if highlighting was enabled during this state.</summary>
-    public bool IsHighlighted { get; set; }
-
-    /// <summary>Current highlighting mode for new groups (Same or Alternating).</summary>
-    public HighlightMode HighlightMode { get; set; } = HighlightMode.Same;
-}
+public sealed record Snapshot(
+    int[] Values,
+    bool[] Givens,
+    ushort[] Marks,
+    ushort[] Eliminations,
+    int[] CellColors,
+    int[] CandidateColors);

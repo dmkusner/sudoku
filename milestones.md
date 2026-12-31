@@ -5,12 +5,9 @@
 - **M2**: Seeded generator (uniqueness-preserving) + difficulty rating + intersections and subsets.
 - **M3**: WPF shell (custom-drawn board, manual entry, pencil marks, validation on demand, undo/redo).
 - **M4**: Hint UI (simplest-first next step, explanations, highlights, apply step, reveal solution).
+- **M5**: Coloring tools (palette of solid and alternating color pairs for cells and candidates, undoable scratch colors, coexistence with hint/conflict highlights).
 
 ## Remaining
-- **M5: Coloring Tools**
-    - Integrate a palette for per-cell background colors (for the user's own scratch work/inference chains).
-    - Support candidate-level coloring.
-    - Integrate these colors with hint highlights.
 - **M6: Full Technique Catalogue & Calibration**
     - Implement advanced techniques: Fish, Wings, Chains, and Forcing Nets.
     - Complete the 9-level difficulty calibration (refining the ladder).

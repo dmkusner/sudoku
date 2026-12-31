@@ -50,21 +50,35 @@ public sealed class SudokuBoardView : FrameworkElement
     private static readonly Pen HintFocusOutlinePen = FrozenPen(HintFocusOutlineBrush, 2);
     private static readonly Pen HintStrikePen = FrozenPen(HintStrikeBrush, 1.8);
 
-    // Coloring outline (optional, drawn after background for some emphasis).
-    private static readonly Pen HighlightOutlinePen = FrozenPen(FrozenBrush(0x4a, 0x5b, 0x6c), 1.2);
+    // Translucent hint tints let the player's scratch color remain visible underneath.
+    private static readonly Brush HintEvidenceOverlay = BrushFromUint(0x80FEF3C7);
+    private static readonly Brush HintFocusOverlay = BrushFromUint(0x80D1FAE5);
+    private static readonly Pen HintEvidenceOutlinePen = FrozenPen(FrozenBrush(0xD9, 0x77, 0x06), 1.5);
 
     /// <summary>Converts a uint ARGB value to a frozen SolidColorBrush.</summary>
-    private static Brush BrushFromUint(uint argb) => FrozenBrush((byte)(argb >> 24), (byte)((argb >> 16) & 0xFF), (byte)((argb >> 8) & 0xFF));
-
-    // Coloring: a few distinct pastel colors for highlighting groups of cells (e.g., rows/cols).
-    private static readonly IReadOnlyList<Brush> HighlightColor = new[]
+    private static Brush BrushFromUint(uint argb)
     {
-        FrozenBrush(0xFF, 0xF3, 0xC7), // warm peach
-        FrozenBrush(0xCC, 0xE2, 0xFF), // soft blue
-        FrozenBrush(0xD1, 0xFA, 0xE5), // mint green
-        FrozenBrush(0xFE, 0xF3, 0xC7), // amber
-        FrozenBrush(0xE5, 0xE8, 0xF0), // slate gray
-    };
+        byte a = (byte)(argb >> 24);
+        byte r = (byte)((argb >> 16) & 0xFF);
+        byte g = (byte)((argb >> 8) & 0xFF);
+        byte b = (byte)(argb & 0xFF);
+        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static readonly Brush[] ColoringBrushes = BuildColoringBrushes();
+
+    private static Brush[] BuildColoringBrushes()
+    {
+        var brushes = new Brush[ColoringPalette.ColorCount];
+        for (int i = 0; i < brushes.Length; i++)
+        {
+            brushes[i] = BrushFromUint(ColoringPalette.ArgbAt(i));
+        }
+
+        return brushes;
+    }
     private static readonly Typeface GivenTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     private static readonly Typeface EntryTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private static readonly Typeface PencilTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
@@ -132,103 +146,58 @@ public sealed class SudokuBoardView : FrameworkElement
                 fill = SelectedBackground;
             }
 
-            if (hintLayer.IsActive)
+            int? userColor = session.CellColorAt(cell);
+            if (userColor is int colorIndex)
             {
-                if (hintLayer.EvidenceCells[cell])
+                // Player scratch coloring wins over selection/peer/hint backgrounds; hint
+                // evidence and conflict outlines are still layered on top below.
+                fill = ColoringBrushes[colorIndex];
+            }
+            else
+            {
+                if (hintLayer.IsActive)
                 {
-                    fill = HintEvidenceBackground;
+                    if (hintLayer.EvidenceCells[cell])
+                    {
+                        fill = HintEvidenceBackground;
+                    }
+
+                    if (hintLayer.FocusCells[cell])
+                    {
+                        fill = hintLayer.HasPlacements ? HintPlacementBackground : HintEliminationBackground;
+                    }
                 }
 
-                if (hintLayer.FocusCells[cell])
+                if (conflicts.Contains(cell))
                 {
-                    fill = hintLayer.HasPlacements ? HintPlacementBackground : HintEliminationBackground;
-                }
-            }
-
-            if (conflicts.Contains(cell))
-            {
-                fill = ConflictBackground;
-            }
-
-            // Coloring: iterate through all highlight groups and apply appropriate highlighting
-            if (session.HighlightGroups is { } groups && groups.Count > 0)
-            {
-                for (int groupIdx = 0; groupIdx < groups.Count; groupIdx++)
-                {
-                    var group = groups[groupIdx];
-                    
-                    bool cellIsHighlighted = false;
-                    
-                    if (group.Mode == HighlightMode.Same)
-                    {
-                        // Same mode: all cells have the same highlight color
-                        if (group.Cells.Contains(cell))
-                            cellIsHighlighted = true;
-                    }
-                    else if (group.Mode == HighlightMode.Alternating)
-                    {
-                        // Alternating mode: ABAB pattern based on cell parity
-                        int groupParity = group.Cells.Count > 0 ? 
-                            (group.Cells.First() / Board.Size + group.Cells.First() % Board.Size) % 2 : 0;
-                        int cellParity = (cell / Board.Size + cell % Board.Size) % 2;
-                        
-                        // Cell belongs to this alternating group if it's in the group
-                        bool belongsToGroup = group.Cells.Contains(cell);
-                        
-                        if (belongsToGroup && group.Cells.Count > 0)
-                            cellIsHighlighted = true;
-                    }
-
-                    if (cellIsHighlighted)
-                    {
-                        // Determine color based on group's color settings
-                        uint fillColor;
-                        
-                        if (group.Color.HasValue)
-                        {
-                            // Use explicitly set color (for Same mode or Alternating first phase)
-                            fillColor = group.Color.Value;
-                        }
-                        else if (group.HighlightColorIndex >= 0 && GameSession.HighlightColorPairs.Count > group.HighlightColorIndex)
-                        {
-                            // Use pair from HighlightColorPairs collection
-                            var pair = GameSession.HighlightColorPairs[group.HighlightColorIndex];
-                            
-                            // For Alternating mode, use phase-based color selection
-                            if (group.Mode == HighlightMode.Alternating)
-                            {
-                                int cellParity = (cell / Board.Size + cell % Board.Size) % 2;
-                                int groupParity = group.Cells.Count > 0 ? 
-                                    (group.Cells.First() / Board.Size + group.Cells.First() % Board.Size) % 2 : 0;
-                                
-                                // Alternate between foreground and background based on cell parity
-                                fillColor = cellParity == groupParity ? pair.Foreground : pair.Background;
-                            }
-                            else
-                            {
-                                // Same mode: use background color from pair
-                                fillColor = pair.Background;
-                            }
-                        }
-                        else
-                        {
-                            // Fallback: cycle through default color pairs if no explicit color set (Same mode only)
-                            var fallbackPair = GameSession.HighlightColorPairs[groupIdx % GameSession.HighlightColorPairs.Count];
-                            fillColor = fallbackPair.Background;
-                        }
-                        
-                        fill = BrushFromUint(fillColor);
-                        
-                        // Optional outline around colored cells:
-                        Rect area = metrics.CellRect(cell);
-                        Rect outline = new(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2);
-                        drawingContext.DrawRoundedRectangle(null, HighlightOutlinePen, outline, 2, 2);
-                        break; // Only one highlighting group applies to a cell at a time
-                    }
+                    fill = ConflictBackground;
                 }
             }
 
             drawingContext.DrawRectangle(fill, null, metrics.CellRect(cell));
+
+            if (userColor.HasValue && hintLayer.IsActive)
+            {
+                Rect cellRect = metrics.CellRect(cell);
+                if (hintLayer.FocusCells[cell])
+                {
+                    drawingContext.DrawRoundedRectangle(
+                        HintFocusOverlay,
+                        HintFocusOutlinePen,
+                        Inset(cellRect, 2),
+                        3,
+                        3);
+                }
+                else if (hintLayer.EvidenceCells[cell])
+                {
+                    drawingContext.DrawRoundedRectangle(
+                        HintEvidenceOverlay,
+                        HintEvidenceOutlinePen,
+                        Inset(cellRect, 2),
+                        3,
+                        3);
+                }
+            }
         }
 
         for (int line = 0; line <= Board.Size; line++)
@@ -264,7 +233,16 @@ public sealed class SudokuBoardView : FrameworkElement
             CandidateSet marks = session.MarksAt(cell);
             ushort evidenceMask = hintLayer.EvidenceCandidates[cell];
             ushort focusMask = hintLayer.FocusCandidates[cell];
-            ushort visible = (ushort)(marks.Mask | evidenceMask | focusMask);
+            ushort coloredMask = 0;
+            for (int digit = 1; digit <= 9; digit++)
+            {
+                if (session.CandidateColorAt(cell, digit).HasValue)
+                {
+                    coloredMask |= (ushort)(1 << (digit - 1));
+                }
+            }
+
+            ushort visible = (ushort)(marks.Mask | evidenceMask | focusMask | coloredMask);
             if (visible == 0)
             {
                 continue;
@@ -282,10 +260,21 @@ public sealed class SudokuBoardView : FrameworkElement
                 int miniCol = (digit - 1) % 3;
                 int miniRow = (digit - 1) / 3;
                 Rect miniArea = new(area.X + (miniCol * miniSize), area.Y + (miniRow * miniSize), miniSize, miniSize);
+                Rect chipRect = Inset(miniArea, chipInset);
                 string text = digit.ToString(CultureInfo.InvariantCulture);
-                if ((focusMask & bit) != 0)
+                int? candidateColor = session.CandidateColorAt(cell, digit);
+                Brush? coloredChip = candidateColor is int ci ? ColoringBrushes[ci] : null;
+                bool isFocus = (focusMask & bit) != 0;
+                bool isEvidence = (evidenceMask & bit) != 0;
+
+                if (isFocus)
                 {
-                    drawingContext.DrawRoundedRectangle(HintFocusChip, null, Inset(miniArea, chipInset), chipRadius, chipRadius);
+                    drawingContext.DrawRoundedRectangle(coloredChip ?? HintFocusChip, null, chipRect, chipRadius, chipRadius);
+                    if (coloredChip is not null)
+                    {
+                        drawingContext.DrawRoundedRectangle(null, HintFocusOutlinePen, chipRect, chipRadius, chipRadius);
+                    }
+
                     DrawCentered(drawingContext, text, PencilHighlightTypeface, pencilFontSize, HintFocusText, pixelsPerDip, miniArea);
                     if ((hintLayer.StruckCandidates[cell] & bit) != 0)
                     {
@@ -296,10 +285,20 @@ public sealed class SudokuBoardView : FrameworkElement
                             new Point(miniArea.Right - (miniSize * 0.18), y));
                     }
                 }
-                else if ((evidenceMask & bit) != 0)
+                else if (isEvidence)
                 {
-                    drawingContext.DrawRoundedRectangle(HintEvidenceChip, null, Inset(miniArea, chipInset), chipRadius, chipRadius);
+                    drawingContext.DrawRoundedRectangle(coloredChip ?? HintEvidenceChip, null, chipRect, chipRadius, chipRadius);
+                    if (coloredChip is not null)
+                    {
+                        drawingContext.DrawRoundedRectangle(null, HintEvidenceOutlinePen, chipRect, chipRadius, chipRadius);
+                    }
+
                     DrawCentered(drawingContext, text, PencilHighlightTypeface, pencilFontSize, HintEvidenceText, pixelsPerDip, miniArea);
+                }
+                else if (coloredChip is not null)
+                {
+                    drawingContext.DrawRoundedRectangle(coloredChip, null, chipRect, chipRadius, chipRadius);
+                    DrawCentered(drawingContext, text, PencilHighlightTypeface, pencilFontSize, GivenForeground, pixelsPerDip, miniArea);
                 }
                 else
                 {
@@ -334,12 +333,24 @@ public sealed class SudokuBoardView : FrameworkElement
     {
         base.OnMouseLeftButtonDown(e);
 
-        if (ViewModel is not { } viewModel || !TryGetCell(e.GetPosition(this), out int cell))
+        Point point = e.GetPosition(this);
+        if (ViewModel is not { } viewModel || !TryGetCell(point, out int cell))
         {
             return;
         }
 
         viewModel.SelectCell(cell);
+        if (viewModel.IsCellColoringActive)
+        {
+            viewModel.PaintCell(cell);
+        }
+        else if (viewModel.IsCandidateColoringActive
+            && viewModel.Session.IsEmpty(cell)
+            && TryGetCandidate(point, cell, out int digit))
+        {
+            viewModel.PaintCandidate(cell, digit);
+        }
+
         e.Handled = true;
     }
 
@@ -390,6 +401,28 @@ public sealed class SudokuBoardView : FrameworkElement
     }
 
     private void OnBoardChanged(object? sender, EventArgs e) => InvalidateVisual();
+
+    private bool TryGetCandidate(Point point, int cell, out int digit)
+    {
+        digit = 0;
+        BoardMetrics metrics = GetMetrics();
+        if (!metrics.IsUsable)
+        {
+            return false;
+        }
+
+        Rect area = metrics.CellRect(cell);
+        double miniSize = area.Width / 3.0;
+        int miniCol = (int)((point.X - area.X) / miniSize);
+        int miniRow = (int)((point.Y - area.Y) / miniSize);
+        if (miniCol is < 0 or > 2 || miniRow is < 0 or > 2)
+        {
+            return false;
+        }
+
+        digit = (miniRow * 3) + miniCol + 1;
+        return true;
+    }
 
     private bool TryGetCell(Point point, out int cell)
     {

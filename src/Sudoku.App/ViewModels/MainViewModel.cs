@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using System.Windows.Media;
 using Sudoku.Core.Generation;
 using Sudoku.Core.Model;
 using Sudoku.Core.Play;
@@ -19,6 +20,86 @@ public enum StatusKind
 /// <summary>A difficulty band as shown in the new-game picker.</summary>
 public sealed record DifficultyOption(Difficulty Value, string Name, string Description);
 
+/// <summary>What clicking the board does while a coloring tool is active.</summary>
+public enum ColoringTool
+{
+    None,
+    Cell,
+    Candidate,
+}
+
+/// <summary>One selectable solid color in the palette.</summary>
+public sealed class ColorSwatchOption : INotifyPropertyChanged
+{
+    private bool _isSelected;
+
+    public ColorSwatchOption(int colorIndex, Brush brush, string name)
+    {
+        ColorIndex = colorIndex;
+        Brush = brush;
+        Name = name;
+    }
+
+    public int ColorIndex { get; }
+
+    public Brush Brush { get; }
+
+    public string Name { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value)
+            {
+                return;
+            }
+
+            _isSelected = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
+/// <summary>One selectable alternating two-color pair in the palette.</summary>
+public sealed class ColorPairOption : INotifyPropertyChanged
+{
+    private bool _isSelected;
+
+    public ColorPairOption(int pairIndex, Brush previewBrush, string name)
+    {
+        PairIndex = pairIndex;
+        PreviewBrush = previewBrush;
+        Name = name;
+    }
+
+    public int PairIndex { get; }
+
+    public Brush PreviewBrush { get; }
+
+    public string Name { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value)
+            {
+                return;
+            }
+
+            _isSelected = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
 /// <summary>
 /// The window's view model. All game rules live in <see cref="GameSession"/>;
 /// this class turns user intents into session calls and exposes display state.
@@ -29,6 +110,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private DifficultyOption _selectedDifficulty;
     private string _statusMessage = string.Empty;
     private StatusKind _statusTone = StatusKind.Info;
+    private ColoringTool _coloringTool = ColoringTool.None;
+    private int _activeColorIndex;
+    private int? _alternatingPairIndex;
+    private int _alternatingSide;
 
     public MainViewModel()
     {
@@ -40,6 +125,30 @@ public sealed class MainViewModel : INotifyPropertyChanged
             new(Difficulty.Advanced, "Expert", "Beyond the current hint catalogue."),
         ];
         _selectedDifficulty = Difficulties[0];
+
+        var swatches = new List<ColorSwatchOption>();
+        var pairs = new List<ColorPairOption>();
+        for (int pairIndex = 0; pairIndex < ColoringPalette.Pairs.Count; pairIndex++)
+        {
+            ColorPair pair = ColoringPalette.Pairs[pairIndex];
+            swatches.Add(new ColorSwatchOption(ColoringPalette.ColorIndex(pairIndex, 0), BrushFromArgb(pair.FirstArgb), pair.FirstName));
+            swatches.Add(new ColorSwatchOption(ColoringPalette.ColorIndex(pairIndex, 1), BrushFromArgb(pair.SecondArgb), pair.SecondName));
+            var gradient = new LinearGradientBrush
+            {
+                StartPoint = new System.Windows.Point(0, 0),
+                EndPoint = new System.Windows.Point(1, 0),
+            };
+            gradient.GradientStops.Add(new GradientStop(FromArgb(pair.FirstArgb), 0));
+            gradient.GradientStops.Add(new GradientStop(FromArgb(pair.FirstArgb), 0.5));
+            gradient.GradientStops.Add(new GradientStop(FromArgb(pair.SecondArgb), 0.5));
+            gradient.GradientStops.Add(new GradientStop(FromArgb(pair.SecondArgb), 1));
+            gradient.Freeze();
+            pairs.Add(new ColorPairOption(pairIndex, gradient, $"{pair.FirstName} / {pair.SecondName}"));
+        }
+
+        SolidColorSwatches = swatches;
+        AlternatingColorPairs = pairs;
+        UpdateColorSelections();
 
         NewGameCommand = new RelayCommand(NewGame);
         ManualEntryCommand = new RelayCommand(StartManualEntry);
@@ -55,9 +164,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
         RevealCommand = new RelayCommand(RevealSolution);
 
         // Coloring commands:
-        HighlightSelectedCommand = new RelayCommand(HighlightSelected, () => CanHighlightCells);
-        HighlightStepCommand = new RelayCommand(HighlightStep, () => HasActiveHint);
-        HighlightConflictCommand = new RelayCommand(HighlightConflict, () => CanHighlightConflicts);
+        ToggleCellColoringCommand = new RelayCommand(ToggleCellColoring, () => !IsEnteringPuzzle);
+        ToggleCandidateColoringCommand = new RelayCommand(ToggleCandidateColoring, () => !IsEnteringPuzzle);
+        SelectColorCommand = new RelayCommand(parameter =>
+        {
+            if (parameter is int colorIndex)
+            {
+                SelectColor(colorIndex);
+            }
+        });
+        SelectAlternatingCommand = new RelayCommand(parameter =>
+        {
+            if (parameter is int pairIndex)
+            {
+                SelectAlternating(pairIndex);
+            }
+        });
+        ClearColorsCommand = new RelayCommand(ClearColors, () => Session.HasColoring);
         DigitCommand = new RelayCommand(parameter =>
         {
             if (parameter is string text && int.TryParse(text, out int digit))
@@ -99,14 +222,39 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public bool CanUsePencilMode => !IsEnteringPuzzle;
 
-    public bool CanHighlightCells => Session.HighlightGroups.Count == 0;
+    public bool CanClearEntries => !IsEnteringPuzzle && (Session.HasPlayerWork || Session.HasColoring);
 
-    public bool CanHighlightConflicts => Session.ConflictCells.Count > 0 && (Session.HighlightGroups is null || Session.HighlightGroups.All(g => g.Cells.Count == 0));
+    /// <summary>True while clicks on the board paint cells.</summary>
+    public bool IsCellColoringActive => _coloringTool == ColoringTool.Cell;
 
-    public bool CanClearEntries => !IsEnteringPuzzle;
+    /// <summary>True while clicks on the board paint individual candidates.</summary>
+    public bool IsCandidateColoringActive => _coloringTool == ColoringTool.Candidate;
 
-    public bool IsHighlightingAvailable => HasActiveHint && 
-        ((Session.CurrentHint?.Step?.Placements ?? []).Count > 0 || (Session.CurrentHint?.Step?.Eliminations ?? []).Count > 0);
+    public bool IsColoringActive => _coloringTool != ColoringTool.None;
+
+    public int ActiveColorIndex =>
+        _alternatingPairIndex is int pairIndex
+            ? ColoringPalette.ColorIndex(pairIndex, _alternatingSide)
+            : _activeColorIndex;
+
+    public string ColoringBrushDescription
+    {
+        get
+        {
+            if (_alternatingPairIndex is int pairIndex)
+            {
+                ColorPair pair = ColoringPalette.Pairs[pairIndex];
+                string next = _alternatingSide == 0 ? pair.FirstName : pair.SecondName;
+                return $"Alternating {pair.FirstName} / {pair.SecondName} (next: {next})";
+            }
+
+            return $"Solid {ColoringPalette.NameAt(_activeColorIndex)}";
+        }
+    }
+
+    public IReadOnlyList<ColorSwatchOption> SolidColorSwatches { get; }
+
+    public IReadOnlyList<ColorPairOption> AlternatingColorPairs { get; }
 
     public bool IsPencilMode => Session.Mode == EntryMode.PencilMark;
 
@@ -157,11 +305,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public RelayCommand RevealCommand { get; }
 
     // Coloring-related commands:
-    public RelayCommand HighlightSelectedCommand { get; }
+    public RelayCommand ToggleCellColoringCommand { get; }
 
-    public RelayCommand HighlightStepCommand { get; }
+    public RelayCommand ToggleCandidateColoringCommand { get; }
 
-    public RelayCommand HighlightConflictCommand { get; }
+    public RelayCommand SelectColorCommand { get; }
+
+    public RelayCommand SelectAlternatingCommand { get; }
+
+    public RelayCommand ClearColorsCommand { get; }
 
     /// <summary>Runs a command if it can currently execute (used by keyboard shortcuts).</summary>
     public void Execute(RelayCommand command)
@@ -218,6 +370,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void NewGame()
     {
+        _coloringTool = ColoringTool.None;
         try
         {
             ulong seed = unchecked((ulong)Random.Shared.NextInt64());
@@ -235,6 +388,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void StartManualEntry()
     {
+        _coloringTool = ColoringTool.None;
         Session.StartManualEntry();
         SetStatus("Type the puzzle's clues, then choose Start solving. Erase removes the selected clue.", StatusKind.Info);
         Refresh();
@@ -392,37 +546,161 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     // Coloring commands:
-    private void HighlightSelected()
+    private void ToggleCellColoring()
     {
-        bool added = Session.ToggleCellHighlighting();
-        AfterBoardEdit();
-        if (added)
+        SetColoringTool(_coloringTool == ColoringTool.Cell ? ColoringTool.None : ColoringTool.Cell);
+    }
+
+    private void ToggleCandidateColoring()
+    {
+        SetColoringTool(_coloringTool == ColoringTool.Candidate ? ColoringTool.None : ColoringTool.Candidate);
+    }
+
+    private void SetColoringTool(ColoringTool tool)
+    {
+        if (IsEnteringPuzzle)
         {
-            SetStatus("The selected cell is highlighted.", StatusKind.Info);
+            tool = ColoringTool.None;
         }
-        else
+
+        if (_coloringTool == tool)
         {
-            SetStatus("Highlighting cleared. Select another cell to highlight again.", StatusKind.Info);
+            return;
         }
+
+        _coloringTool = tool;
+        SetStatus(
+            tool switch
+            {
+                ColoringTool.Cell => $"Cell coloring on ({ColoringBrushDescription}). Click cells to paint; click again to clear.",
+                ColoringTool.Candidate => $"Candidate coloring on ({ColoringBrushDescription}). Click a candidate to paint; click again to clear.",
+                _ => "Coloring off.",
+            },
+            StatusKind.Info);
         Refresh();
     }
 
-    private void HighlightStep()
+    private void SelectColor(int colorIndex)
     {
-        Session.StartStepHighlighting(Session.CurrentHint?.Step?.HighlightCells ?? []);
-        AfterBoardEdit();
-        SetStatus($"Highlighted cells for: {Session.CurrentHint?.Step?.Summary}", StatusKind.Info);
+        if (!ColoringPalette.IsValidColorIndex(colorIndex))
+        {
+            return;
+        }
+
+        _activeColorIndex = colorIndex;
+        _alternatingPairIndex = null;
+        UpdateColorSelections();
+        SetStatus($"Coloring brush: solid {ColoringPalette.NameAt(colorIndex)}.", StatusKind.Info);
         Refresh();
     }
 
-    private void HighlightConflict()
+    private void SelectAlternating(int pairIndex)
     {
-        Session.StartConflictHighlighting();
-        AfterBoardEdit();
-        int count = Session.ConflictCells.Count;
-        SetStatus($"Highlighted {count} conflicting cell(s) in red.", count == 1 ? StatusKind.Info : StatusKind.Error);
+        if (pairIndex < 0 || pairIndex >= ColoringPalette.Pairs.Count)
+        {
+            return;
+        }
+
+        _alternatingPairIndex = pairIndex;
+        _alternatingSide = 0;
+        _activeColorIndex = ColoringPalette.ColorIndex(pairIndex, 0);
+        UpdateColorSelections();
+        SetStatus($"Coloring brush: {ColoringBrushDescription}.", StatusKind.Info);
         Refresh();
     }
+
+    private void UpdateColorSelections()
+    {
+        foreach (ColorSwatchOption swatch in SolidColorSwatches)
+        {
+            swatch.IsSelected = _alternatingPairIndex is null && swatch.ColorIndex == _activeColorIndex;
+        }
+
+        foreach (ColorPairOption pair in AlternatingColorPairs)
+        {
+            pair.IsSelected = _alternatingPairIndex == pair.PairIndex;
+        }
+    }
+
+    /// <summary>Paints a cell with the active brush (called by the board view while cell coloring is active).</summary>
+    public void PaintCell(int cellIndex)
+    {
+        if (!IsCellColoringActive || IsEnteringPuzzle)
+        {
+            return;
+        }
+
+        int colorIndex = ActiveColorIndex;
+        int? previous = Session.CellColorAt(cellIndex);
+        if (!Session.ToggleCellColor(cellIndex, colorIndex))
+        {
+            return;
+        }
+
+        if (_alternatingPairIndex is not null && previous != colorIndex)
+        {
+            _alternatingSide = 1 - _alternatingSide;
+        }
+
+        Refresh();
+    }
+
+    /// <summary>Paints a candidate with the active brush (called by the board view while candidate coloring is active).</summary>
+    public void PaintCandidate(int cellIndex, int digit)
+    {
+        if (!IsCandidateColoringActive || IsEnteringPuzzle)
+        {
+            return;
+        }
+
+        int colorIndex = ActiveColorIndex;
+        int? previous = Session.CandidateColorAt(cellIndex, digit);
+        if (!Session.ToggleCandidateColor(cellIndex, digit, colorIndex))
+        {
+            return;
+        }
+
+        if (_alternatingPairIndex is not null && previous != colorIndex)
+        {
+            _alternatingSide = 1 - _alternatingSide;
+        }
+
+        Refresh();
+    }
+
+    private void ClearColors()
+    {
+        if (Session.ClearColors())
+        {
+            SetStatus("Cleared all cell and candidate colors.", StatusKind.Info);
+            Refresh();
+        }
+    }
+
+    /// <summary>Leaves any active coloring tool (Esc). Returns true when a tool was active.</summary>
+    public bool CancelColoringTool()
+    {
+        if (_coloringTool == ColoringTool.None)
+        {
+            return false;
+        }
+
+        SetColoringTool(ColoringTool.None);
+        return true;
+    }
+
+    private static SolidColorBrush BrushFromArgb(uint argb)
+    {
+        var brush = new SolidColorBrush(FromArgb(argb));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Color FromArgb(uint argb) => Color.FromArgb(
+        (byte)(argb >> 24),
+        (byte)((argb >> 16) & 0xFF),
+        (byte)((argb >> 8) & 0xFF),
+        (byte)(argb & 0xFF));
 
     private void AfterBoardEdit()
     {

@@ -255,19 +255,95 @@
 
                     <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
 
-                    <TextBlock Text="COLORING TOOLS" Style="{StaticResource SectionHeader}"/>
-                    <WrapPanel Orientation="Horizontal" Margin="0,4">
-                        <Button Content="Cell highlight (C)" Command="{Binding HighlightSelectedCommand}" ToolTip="Highlight the selected cell." Width="Auto"/>
-                        <Button Content="Step highlight (S)" Command="{Binding HighlightStepCommand}" ToolTip="Highlight the cells in the current hint step." IsEnabled="{Binding IsHighlightingAvailable}" Margin="4,0,0,0"/>
-                        <Button Content="Conflict highlight (M)" Command="{Binding HighlightConflictCommand}" ToolTip="Highlight conflicting cells from last check." Margin="4,0,0,0"/>
-                    </WrapPanel>
+                    <TextBlock Text="COLORING" Style="{StaticResource SectionHeader}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <ToggleButton Grid.Column="0"
+                                      Content="Cells  (C)"
+                                      IsChecked="{Binding IsCellColoringActive, Mode=OneWay}"
+                                      Command="{Binding ToggleCellColoringCommand}"
+                                      Style="{StaticResource ModeToggle}"
+                                      FontSize="13"/>
+                        <ToggleButton Grid.Column="2"
+                                      Content="Candidates  (Shift+C)"
+                                      IsChecked="{Binding IsCandidateColoringActive, Mode=OneWay}"
+                                      Command="{Binding ToggleCandidateColoringCommand}"
+                                      Style="{StaticResource ModeToggle}"
+                                      FontSize="13"/>
+                    </Grid>
+                    <TextBlock Text="{Binding ColoringBrushDescription}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               Margin="2,4,0,2"/>
+                    <TextBlock Text="Solid color"
+                               FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Margin="2,2,0,1"/>
+                    <ItemsControl ItemsSource="{Binding SolidColorSwatches}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ToggleButton Style="{StaticResource SwatchToggle}"
+                                              Background="{Binding Brush}"
+                                              ToolTip="{Binding Name}"
+                                              IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                              Command="{Binding DataContext.SelectColorCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                              CommandParameter="{Binding ColorIndex}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Alternating pair"
+                               FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Margin="2,4,0,1"/>
+                    <ItemsControl ItemsSource="{Binding AlternatingColorPairs}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ToggleButton Style="{StaticResource SwatchToggle}"
+                                              Width="46"
+                                              Background="{Binding PreviewBrush}"
+                                              ToolTip="{Binding Name}"
+                                              IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                              Command="{Binding DataContext.SelectAlternatingCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                              CommandParameter="{Binding PairIndex}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Clear colors"
+                            Command="{Binding ClearColorsCommand}"
+                            Style="{StaticResource BaseButton}"
+                            HorizontalAlignment="Left"
+                            Padding="10,5"
+                            FontSize="12.5"
+                            Margin="0,4,0,0"
+                            ToolTip="Remove all scratch cell and candidate colors (undoable)."/>
+                    <TextBlock Margin="2,4,0,0"
+                               FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               LineHeight="15"
+                               Text="Turn on Cells or Candidates, then click the board to paint. Click a painted target again with the same color to clear it. Alternating advances A/B after each new cell or candidate."/>
 
                     <TextBlock Margin="0,8,0,0"
                                FontSize="11"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                TextWrapping="Wrap"
                                LineHeight="16"
-                               Text="Arrows move · 1–9 enter · P pencil · Del erases&#x0a;H hint · Esc dismiss · Ctrl+Z undo · Ctrl+Y redo"/>
+                               Text="Arrows move · 1–9 enter · P pencil · Del erases&#x0a;H hint · C/Shift+C coloring · Esc cancels/dismisses&#x0a;Ctrl+Z undo · Ctrl+Y redo"/>
                 </StackPanel>
             </ScrollViewer>
         </Border>

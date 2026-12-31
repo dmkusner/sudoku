@@ -21,7 +21,7 @@ Everything in Core must be buildable and testable without Windows.
 | `Sudoku.Core.Solving` | `ExactSolver` (backtracking, counts solutions up to 2), `LogicalSolver` (simplest-first human solving) |
 | `Sudoku.Core.Techniques` | `ITechnique`, `TechniqueResult`, `TechniqueCatalog`, `TechniqueTier`, individual techniques under `Steps/` |
 | `Sudoku.Core.Generation` | `PuzzleGenerator` (seeded, uniqueness-preserving), `DailySeed`, `Difficulty` / `DifficultyRater`, `GeneratedPuzzle`, `SeededRandom` |
-| `Sudoku.Core.Play` | `GameSession` — one game in progress: grid, clues vs player entries, pencil marks, selection, entry mode, undo/redo, on-demand validation, hints (`HintResult`), reveal (`RevealResult`) |
+| `Sudoku.Core.Play` | `GameSession` — one game in progress: grid, clues vs player entries, pencil marks, selection, entry mode, undo/redo, on-demand validation, hints (`HintResult`), reveal (`RevealResult`), scratch coloring; `ColoringPalette` — fixed solid/alternating color pairs |
 
 ## Board model
 
@@ -166,6 +166,32 @@ The same shape will later drive hint display, chain highlighting, and coloring.
   candidates are drawn even in cells where the player has no pencil marks.
   `H` asks for a hint, `Esc` dismisses it. **Reveal solution** asks for confirmation
   when it would change the board.
+
+## Coloring (M5)
+
+- **State** — coloring is scratch work stored independently of the puzzle: each cell
+  has an optional palette color index and each candidate (cell, digit) has its own.
+  Uncolored cells/candidates store `null`/`-1` internally. Colors are part of undo
+  snapshots and survive digit/pencil edits, checks, and hints; `StartGame`,
+  `StartManualEntry`, `Restart`, and `RevealSolution` clear them (undo restores them).
+  Pure color changes do not dismiss the active hint or validation result.
+- **Palette** — `ColoringPalette` defines four pairs of light, high-contrast
+  background colors (e.g. Amber/Blue, Green/Pink). Each pair supports a solid color
+  (either side alone) or an alternating two-color pattern.
+- **Operations** — `ToggleCellColor(cell, colorIndex)` and
+  `ToggleCandidateColor(cell, digit, colorIndex)` paint, replace, or unpaint one
+  target. `ColorCells(cells, pairIndex, Solid|Alternating)` paints a group in one
+  undoable step, using the pair's first color for Solid or alternating A/B in list
+  order for Alternating. `ClearColors()` clears all cell and candidate colors as one
+  undoable step.
+- **UI** — the side panel exposes `Cells (C)` / `Candidates (Shift+C)` coloring
+  tools, solid swatches, alternating pair swatches (a brush advances A/B after each
+  newly painted cell or candidate), and `Clear colors`. While a tool is active,
+  board clicks paint the cell or the clicked candidate (including candidates without
+  a pencil mark, which are drawn as colored chips). `Esc` leaves the coloring tool.
+  Player cell colors render as background fills; hint evidence/focus is layered on
+  top as a translucent inset tint/outline, conflict outlines remain visible, and
+  colored candidates combine with hint chips/outlines and elimination strikes.
 
 ## Environment notes
 

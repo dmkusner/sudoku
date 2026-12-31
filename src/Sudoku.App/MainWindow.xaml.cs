@@ -80,12 +80,22 @@ public partial class MainWindow : Window
                 _viewModel.Execute(_viewModel.TogglePencilCommand);
                 e.Handled = true;
                 break;
+            case Key.C:
+                _viewModel.Execute(shift
+                    ? _viewModel.ToggleCandidateColoringCommand
+                    : _viewModel.ToggleCellColoringCommand);
+                e.Handled = true;
+                break;
             case Key.H:
                 _viewModel.Execute(_viewModel.HintCommand);
                 e.Handled = true;
                 break;
             case Key.Escape:
-                _viewModel.DismissHint();
+                if (!_viewModel.CancelColoringTool())
+                {
+                    _viewModel.DismissHint();
+                }
+
                 e.Handled = true;
                 break;
             case Key.Left:
