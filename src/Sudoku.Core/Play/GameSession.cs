@@ -50,6 +50,7 @@ public sealed class GameSession
     private readonly List<Snapshot> _redo = [];
     private HashSet<int> _conflictCells = [];
 
+    private ColoringState? _coloring;
     private HighlightMode _currentHighlightMode = HighlightMode.Alternating;
 
     /// <summary>An empty, editable board in normal play.</summary>
