@@ -31,7 +31,7 @@ Everything in Core must be buildable and testable without Windows.
 - **Candidates are state, not always derived.** `RefreshCandidates()` recomputes
   them from placed digits, but techniques may also eliminate candidates
   (`EliminateCandidate`) without placing a digit. This is required for
-  intersections, subsets, fish, and chains later.
+  intersections, subsets, fish, chains, coloring, and forcing techniques.
 - Placing a digit clears that cell's candidates and removes the digit from all
   peers' candidates. Placing into an occupied cell throws.
 - Houses are rows 0–8, columns 0–8, boxes 0–8 (box order left-to-right, top-to-bottom).
@@ -58,7 +58,8 @@ not used for ordering.
 - `HighlightCells`, `HighlightCandidates` — the evidence (the reasoning's inputs).
 - `FocusCells`, `FocusCandidates` — the conclusion, for drawing attention.
 
-The same shape will later drive hint display, chain highlighting, and coloring.
+The same shape drives hint display, on-board evidence/conclusion highlighting, and
+coloring work.
 
 ## Solving
 
@@ -76,18 +77,20 @@ The same shape will later drive hint display, chain highlighting, and coloring.
   so results depend only on the seed, not on `System.Random`'s implementation.
 - **PuzzleGenerator.Generate(seed, difficulty)** — builds a random complete grid by
   backtracking with shuffled digits, then removes clues in shuffled cell order while
-  the puzzle keeps a unique solution (checked with `ExactSolver`). For bands up to
-  `Subsets`, a removal is also accepted only while the puzzle stays solvable with
-  that band's techniques or simpler. If the finished puzzle does not rate at the
-  requested band, the generator retries (up to 500 attempts, same RNG stream) and
-  throws if it still cannot match. The result is a `GeneratedPuzzle` holding the
-  puzzle (clues marked as givens), the full solution, the seed, and the rating.
-- **Difficulty bands** — `Difficulty.SinglesOnly` (singles), `LockedCandidates`,
-  `Subsets`, and `Advanced` (needs techniques beyond the current catalogue, or
-  cannot be solved logically). `DifficultyRater.Rate` runs the simplest-first
-  solver with the full catalogue and reports the hardest technique used, the band
-  it maps to, and whether the puzzle was solved logically. M6 replaces these
-  provisional bands with the calibrated nine-level ladder.
+  the puzzle keeps a unique solution (checked with `ExactSolver`). For every
+  difficulty band, a removal is also accepted only while the puzzle stays solvable
+  with that band's techniques or simpler (`DifficultyRater.CatalogFor`). If the
+  finished puzzle does not rate at the requested band, the generator retries (up to
+  500 attempts, same RNG stream) and throws if it still cannot match. The result is
+  a `GeneratedPuzzle` holding the puzzle (clues marked as givens), the full
+  solution, the seed, and the rating.
+- **Difficulty ladder** — nine calibrated levels in `Difficulty`, aligned with the
+  nine `TechniqueTier` values: `SinglesOnly`, `LockedCandidates`, `Subsets`,
+  `Uniqueness`, `Fish`, `Wings`, `Coloring`, `Chains`, `Forcing`.
+  `DifficultyRater.BandOf` maps each tier to its level, and `Rate` runs the
+  simplest-first solver with the full catalogue and reports the hardest technique
+  used, its level, and whether the puzzle was solved logically. Puzzles that the
+  full catalogue cannot finish rate at `Forcing` with `SolvedLogically = false`.
 - **Daily puzzles** — `DailySeed.ForDate(date, level)` hashes `"yyyy-MM-dd:level"`
   (FNV-1a 64 + SplitMix64 avalanche); `PuzzleGenerator.GenerateDaily(date,
   difficulty)` passes the date and `(int)difficulty` as the level. Offline,
@@ -112,7 +115,7 @@ The same shape will later drive hint display, chain highlighting, and coloring.
   exposes commands and display state (difficulty selection, status message and
   tone, mode hints, `CanExecute` wiring for undo/redo/pencil/clear/start). New
   games come from `PuzzleGenerator.Generate` with a random seed at the selected
-  provisional difficulty band. `BoardChanged` is raised after every change so the
+  difficulty level. `BoardChanged` is raised after every change so the
   board control repaints. In manual entry, entering a clue advances the selection
   to the next cell.
 - **Board control** (`Sudoku.App.Controls.SudokuBoardView`) is a custom-drawn
@@ -138,7 +141,7 @@ The same shape will later drive hint display, chain highlighting, and coloring.
   `TechniqueResult` and its summary as the message), `NotInPlay` (manual entry),
   `InvalidGrid` (duplicate digits), `AlreadySolved`, `NoSolution` (consistent grid
   with no completion, so an entry must be wrong), or `NoTechnique` (the catalogue
-  has run out, e.g. on Expert puzzles). Asking for a hint never runs `Check`, never
+  has run out on a puzzle beyond its techniques). Asking for a hint never runs `Check`, never
   touches validation state, and never changes the board or undo history. The hint
   stays on display while the selection or entry mode changes and is cleared by any
   edit, undo/redo, `Check`, `Restart`, `StartGame`, `StartManualEntry`, `ApplyHint`,
@@ -192,6 +195,31 @@ The same shape will later drive hint display, chain highlighting, and coloring.
   Player cell colors render as background fills; hint evidence/focus is layered on
   top as a translucent inset tint/outline, conflict outlines remain visible, and
   colored candidates combine with hint chips/outlines and elimination strikes.
+
+## Full technique catalogue and calibration (M6)
+
+- **Catalogue** — `TechniqueCatalog.Default` holds 28 techniques with unique ranks,
+  simplest first, grouped into the nine `TechniqueTier` families: Singles,
+  Intersections, Subsets, Uniqueness, Fish, Wings, Coloring, Chains, and Forcing.
+  See [docs/techniques.md](techniques.md) for the full table and implementation notes.
+- **Shared families** — `BasicFishTechnique` implements X-Wing/Swordfish/Jellyfish;
+  `FinnedFishTechnique` implements Finned and Sashimi Fish; wings are separate
+  bivalue/trivalue finders. `UniqueRectangleSupport` provides rectangle geometry
+  and candidate helpers for UR Types 1–4. `ForcingSupport` provides singles
+  propagation and branching for Forcing Chain and Forcing Net.
+- **Determinism and purity** — every finder is a pure, deterministic scan returning
+  a `TechniqueResult`; loop/chain/net searches have fixed budgets and deterministic
+  iteration order. Summaries name the technique and conclusion; explanations use
+  cell names (`r1c1`) and house names (`row 1`, `column 1`, `box 1`); highlights
+  carry evidence, focus carries the conclusion, and `ApplyTo` applies either.
+- **Uniqueness techniques** — Unique Rectangles 1–4 and BUG+1 rely on the puzzle
+  having a unique solution. The generator and exact solver enforce uniqueness.
+- **Calibration** — `Difficulty` is the nine-level ladder matching `TechniqueTier`,
+  and `DifficultyRater` rates with the full catalogue. `PuzzleGenerator` accepts a
+  removal only while the puzzle stays solvable within the target band and then
+  requires the full rating to match that band exactly. The WPF new-game picker
+  exposes all nine levels. Curated/generated samples are pinned by tests for every
+  band through Forcing.
 
 ## Environment notes
 

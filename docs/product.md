@@ -27,8 +27,8 @@ Reference material:
 3. **Manual puzzle entry** to start from any puzzle.
 4. **Detect invalid solutions at any point on demand** — report duplicate digits
    in a row, column, or box, naming the conflicting cells.
-5. **Per-cell background colors** (a palette for the user's own scratch work, e.g.
-   inference chains), and candidate-level coloring once chain techniques arrive.
+5. **Per-cell background colors** and **candidate-level coloring** (a palette for the
+   user's own scratch work, e.g. inference chains).
 6. **Daily puzzles and an archive** — deterministic per date and level, generated
    locally, so everyone gets the same puzzle without a server.
 7. **Tutorials / learning mode** — interactive walkthroughs of each technique.
@@ -59,7 +59,7 @@ Reference material:
 | **M3** *(done)* | WPF shell: custom-drawn board, manual entry, pencil marks, validation on demand, undo/redo |
 | **M4** *(done)* | Hint UI: simplest-first next step, explanations, highlights, apply step, reveal solution |
 | **M5** *(done)* | Coloring tools (cell + candidate palette, solid and alternating pairs) integrated with hint highlights |
-| **M6** | Full technique catalogue through fish, wings, chains, forcing nets; 9-level calibration |
+| **M6** *(done)* | Full technique catalogue through fish, wings, chains, forcing nets; 9-level calibration |
 | **M7** | Daily puzzles, archive, saved games, statistics/streaks |
 | **M8** | Tutorials / learning mode |
 | **M9** | Polish, accessibility, packaging/installer |

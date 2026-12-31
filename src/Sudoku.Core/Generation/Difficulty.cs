@@ -1,10 +1,8 @@
 namespace Sudoku.Core.Generation;
 
 /// <summary>
-/// Technique-based difficulty bands for the current catalogue, easiest first.
-/// <see cref="Advanced"/> means the puzzle needs techniques beyond the implemented catalogue
-/// (fish, wings, chains, forcing) or cannot be solved by logic at all. M6 replaces these
-/// bands with the calibrated nine-level ladder.
+/// Calibrated nine-level technique-based difficulty ladder, easiest first. Each level
+/// may also require techniques from any easier level.
 /// </summary>
 public enum Difficulty
 {
@@ -17,8 +15,23 @@ public enum Difficulty
     /// <summary>Needs a naked or hidden pair, triple, or quad at some point.</summary>
     Subsets = 2,
 
-    /// <summary>Beyond the current logical catalogue: requires more advanced techniques or guessing.</summary>
-    Advanced = 3,
+    /// <summary>Needs a uniqueness technique (Unique Rectangle or BUG+1) at some point.</summary>
+    Uniqueness = 3,
+
+    /// <summary>Needs a fish (X-Wing, Swordfish, Jellyfish, Finned Fish, or Sashimi Fish).</summary>
+    Fish = 4,
+
+    /// <summary>Needs a wing (XY-Wing or XYZ-Wing).</summary>
+    Wings = 5,
+
+    /// <summary>Needs single-digit coloring (Simple Colors or Fishy Cycle).</summary>
+    Coloring = 6,
+
+    /// <summary>Needs a chain (X-Chain, XY-Chain, or Alternating Inference Chain).</summary>
+    Chains = 7,
+
+    /// <summary>Needs a forcing chain or forcing net.</summary>
+    Forcing = 8,
 }
 
 /// <summary>How a puzzle rates: the hardest technique needed under simplest-first solving.</summary>

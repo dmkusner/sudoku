@@ -10,20 +10,23 @@ See [docs/product.md](docs/product.md) for the vision and roadmap,
 
 ## Status
 
-Milestones **M1–M5 — logic core, generation, playable WPF shell, hint UI, and coloring tools**:
-puzzle parsing, consistency checking, exact solver, simplest-first logical solver,
-techniques from Naked/Hidden Singles through Locked Candidates and naked/hidden
-pairs, triples, and quads, a technique-based difficulty rater, a deterministic
+Milestones **M1–M6 — logic core, generation, playable WPF shell, hint UI, coloring
+tools, and the full technique catalogue**: puzzle parsing, consistency checking,
+exact solver, simplest-first logical solver, techniques through Naked/Hidden
+Singles, Locked Candidates, subsets, Unique Rectangles 1–4, BUG+1, basic and
+finned/sashimi fish, XY/XYZ-Wings, Simple Colors, Fishy Cycle, X-Chain, XY-Chain,
+Alternating Inference Chain, Forcing Chain, and Forcing Net, a calibrated
+technique-based nine-level difficulty rater through `Forcing`, a deterministic
 seeded puzzle generator with daily-puzzle seeds, and a desktop app with a
-custom-drawn board, generated puzzles in four provisional difficulty bands, manual
-puzzle entry, pencil marks, on-demand mistake checking, undo/redo, and hints: the
-simplest next step with a plain-English explanation, evidence/conclusion highlights
-on the board, an undoable **Apply step**, and an undoable **Reveal solution**. Coloring tools provide a palette of
-solid colors and alternating two-color pairs for both cells and individual
-candidates, supporting coloring chains and traps as scratch work alongside hints.
+custom-drawn board, generated puzzles at all nine difficulty levels, manual puzzle
+entry, pencil marks, on-demand mistake checking, undo/redo, and hints: the simplest
+next step with a plain-English explanation, evidence/conclusion highlights on the
+board, an undoable **Apply step**, and an undoable **Reveal solution**. Coloring
+tools provide a palette of solid colors and alternating two-color pairs for both
+cells and individual candidates, supporting coloring chains and traps as scratch
+work alongside hints.
 
-The full nine-level ladder, daily puzzles/archive, and tutorials arrive in later
-milestones.
+Daily puzzles/archive, saved games, and tutorials arrive in later milestones.
 
 ## Layout
 

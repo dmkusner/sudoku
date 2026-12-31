@@ -9,7 +9,7 @@ public static class DifficultyRater
 {
     /// <summary>
     /// Rates a puzzle with the given catalog (default: the full catalogue). A puzzle that
-    /// the catalog cannot solve rates <see cref="Difficulty.Advanced"/> with
+    /// the catalog cannot solve rates at the hardest band with
     /// <see cref="DifficultyRating.SolvedLogically"/> false.
     /// </summary>
     public static DifficultyRating Rate(Board puzzle, TechniqueCatalog? catalog = null)
@@ -40,7 +40,7 @@ public static class DifficultyRater
         if (!result.Solved)
         {
             return new DifficultyRating(
-                Difficulty.Advanced,
+                Difficulty.Forcing,
                 false,
                 hardest?.Id,
                 hardest?.Name,
@@ -60,16 +60,22 @@ public static class DifficultyRater
             clueCount);
     }
 
-    /// <summary>The difficulty band a technique family belongs to; families beyond the current bands map to <see cref="Difficulty.Advanced"/>.</summary>
+    /// <summary>The difficulty level a technique family belongs to.</summary>
     public static Difficulty BandOf(TechniqueTier tier) => tier switch
     {
         TechniqueTier.Singles => Difficulty.SinglesOnly,
         TechniqueTier.Intersections => Difficulty.LockedCandidates,
         TechniqueTier.Subsets => Difficulty.Subsets,
-        _ => Difficulty.Advanced,
+        TechniqueTier.Uniqueness => Difficulty.Uniqueness,
+        TechniqueTier.Fish => Difficulty.Fish,
+        TechniqueTier.Wings => Difficulty.Wings,
+        TechniqueTier.Coloring => Difficulty.Coloring,
+        TechniqueTier.Chains => Difficulty.Chains,
+        TechniqueTier.Forcing => Difficulty.Forcing,
+        _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "Unknown technique tier."),
     };
 
-    /// <summary>A catalog containing only the default techniques of the given band or simpler ones.</summary>
+    /// <summary>A catalog containing only catalog techniques of the given band or simpler ones.</summary>
     internal static TechniqueCatalog CatalogFor(Difficulty band)
     {
         ITechnique[] techniques = [.. TechniqueCatalog.Default.Techniques.Where(t => BandOf(t.Tier) <= band)];

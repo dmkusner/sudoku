@@ -42,4 +42,43 @@ internal static class TestBoards
 
         return board;
     }
+
+    /// <summary>An empty board where one digit is a candidate only in the listed cells (other digits remain everywhere).</summary>
+    public static Board WithOnlyDigitCandidates(int digit, params int[] cells)
+    {
+        Board board = Board.Empty();
+        var keep = new HashSet<int>(cells);
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            if (!keep.Contains(cell))
+            {
+                board.EliminateCandidate(cell, digit);
+            }
+        }
+
+        return board;
+    }
+
+    /// <summary>Values and candidates of every cell, for checking that finders do not mutate the board.</summary>
+    public static string StateSignature(Board board)
+    {
+        return string.Join(
+            "|",
+            Enumerable.Range(0, Board.CellCount).Select(cell => $"{board.ValueAt(cell)}:{board.CandidatesAt(cell)}"));
+    }
+
+    /// <summary>Removes one digit from every cell except the listed cells.</summary>
+    public static Board WithDigitLimitedTo(Board board, int digit, params int[] cells)
+    {
+        var keep = new HashSet<int>(cells);
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            if (!keep.Contains(cell))
+            {
+                board.EliminateCandidate(cell, digit);
+            }
+        }
+
+        return board;
+    }
 }

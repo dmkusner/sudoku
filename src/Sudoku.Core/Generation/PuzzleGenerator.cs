@@ -23,9 +23,7 @@ public static class PuzzleGenerator
         }
 
         var rng = new SeededRandom(seed);
-        var bandSolver = difficulty == Difficulty.Advanced
-            ? null
-            : new LogicalSolver(DifficultyRater.CatalogFor(difficulty));
+        var bandSolver = new LogicalSolver(DifficultyRater.CatalogFor(difficulty));
 
         bool Acceptable(Board candidate)
         {
@@ -34,12 +32,9 @@ public static class PuzzleGenerator
                 return false;
             }
 
-            // Bands up to Subsets: the puzzle must stay solvable with the allowed techniques,
-            // so the final puzzle is no harder than the target band.
-            // Advanced: dig on uniqueness alone; whether the result lies beyond the current
-            // catalogue is checked on the finished puzzle below (removing the very first clue
-            // of a full grid always leaves a solvable puzzle, so it cannot be a per-removal rule).
-            return bandSolver is null || bandSolver.Solve(candidate).Solved;
+            // The puzzle must stay solvable with the allowed techniques, so the final
+            // puzzle is no harder than the target band.
+            return bandSolver.Solve(candidate).Solved;
         }
 
         for (int attempt = 0; attempt < MaxAttempts; attempt++)
@@ -47,9 +42,7 @@ public static class PuzzleGenerator
             int[] solution = GenerateSolution(rng);
             Board puzzle = Dig(solution, rng, Acceptable);
             DifficultyRating rating = DifficultyRater.Rate(puzzle);
-            bool matches = rating.Difficulty == difficulty
-                && (difficulty != Difficulty.Advanced || !rating.SolvedLogically);
-            if (matches)
+            if (rating.SolvedLogically && rating.Difficulty == difficulty)
             {
                 return new GeneratedPuzzle(puzzle, Board.FromValues(solution), seed, difficulty, rating);
             }
@@ -59,7 +52,7 @@ public static class PuzzleGenerator
             $"Could not generate a {difficulty} puzzle for seed {seed} within {MaxAttempts} attempts.");
     }
 
-    /// <summary>The puzzle for a calendar date and difficulty band (same for everyone, offline).</summary>
+    /// <summary>The puzzle for a calendar date and difficulty level (same for everyone, offline).</summary>
     public static GeneratedPuzzle GenerateDaily(DateOnly date, Difficulty difficulty) =>
         Generate(DailySeed.ForDate(date, (int)difficulty), difficulty);
 

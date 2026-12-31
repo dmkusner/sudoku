@@ -6,11 +6,9 @@
 - **M3**: WPF shell (custom-drawn board, manual entry, pencil marks, validation on demand, undo/redo).
 - **M4**: Hint UI (simplest-first next step, explanations, highlights, apply step, reveal solution).
 - **M5**: Coloring tools (palette of solid and alternating color pairs for cells and candidates, undoable scratch colors, coexistence with hint/conflict highlights).
+- **M6**: Full technique catalogue and calibration (Unique Rectangles, BUG+1, X-Wing/Swordfish/Jellyfish, finned/sashimi fish, XY/XYZ-Wings, Simple Colors, Fishy Cycle, X-Chain, XY-Chain, AIC, Forcing Chain, Forcing Net; calibrated nine-level difficulty ladder through Forcing; generator and UI updated to all nine levels).
 
 ## Remaining
-- **M6: Full Technique Catalogue & Calibration**
-    - Implement advanced techniques: Fish, Wings, Chains, and Forcing Nets.
-    - Complete the 9-level difficulty calibration (refining the ladder).
 - **M7: Daily Puzzles & Persistence**
     - Implement daily puzzles and an archive.
     - Add saved games, statistics, and streaks.

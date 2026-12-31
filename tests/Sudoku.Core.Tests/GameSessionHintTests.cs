@@ -365,7 +365,7 @@ public class GameSessionHintTests
     [Fact]
     public void RequestHint_reports_no_technique_when_the_catalogue_runs_out()
     {
-        Board puzzle = PuzzleText.Parse(TestPuzzles.AdvancedSample);
+        Board puzzle = PuzzleText.Parse(TestPuzzles.BeyondCatalogueSample);
         LogicalSolveResult trace = new LogicalSolver().Solve(puzzle);
         Assert.False(trace.Solved);
         Assert.NotEmpty(trace.Steps);

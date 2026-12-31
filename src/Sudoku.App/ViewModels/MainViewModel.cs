@@ -119,10 +119,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         Difficulties =
         [
-            new(Difficulty.SinglesOnly, "Easy", "Solvable with naked and hidden singles."),
-            new(Difficulty.LockedCandidates, "Medium", "Needs locked candidates (pointing or claiming)."),
-            new(Difficulty.Subsets, "Hard", "Needs a naked or hidden pair, triple, or quad."),
-            new(Difficulty.Advanced, "Expert", "Beyond the current hint catalogue."),
+            new(Difficulty.SinglesOnly, "Beginner", "Solvable with naked and hidden singles."),
+            new(Difficulty.LockedCandidates, "Easy", "Needs locked candidates (pointing or claiming)."),
+            new(Difficulty.Subsets, "Medium", "Needs a naked or hidden pair, triple, or quad."),
+            new(Difficulty.Uniqueness, "Tricky", "Needs a uniqueness technique: Unique Rectangle or BUG+1."),
+            new(Difficulty.Fish, "Hard", "Needs a fish: X-Wing, Swordfish, Jellyfish, or finned or sashimi fish."),
+            new(Difficulty.Wings, "Expert", "Needs an XY-Wing or XYZ-Wing."),
+            new(Difficulty.Coloring, "Master", "Needs single-digit coloring: Simple Colors or Fishy Cycle."),
+            new(Difficulty.Chains, "Extreme", "Needs a chain: X-Chain, XY-Chain, or Alternating Inference Chain."),
+            new(Difficulty.Forcing, "Nightmare", "Needs a forcing chain or forcing net."),
         ];
         _selectedDifficulty = Difficulties[0];
 

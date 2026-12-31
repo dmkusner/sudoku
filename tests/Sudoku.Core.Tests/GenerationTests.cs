@@ -53,26 +53,73 @@ public class DifficultyRaterTests
     }
 
     [Fact]
-    public void Rate_puzzle_beyond_the_catalogue_as_advanced_and_not_solved()
+    public void Rate_fish_sample_in_the_fish_band()
     {
-        DifficultyRating rating = DifficultyRater.Rate(PuzzleText.Parse(TestPuzzles.AdvancedSample));
+        DifficultyRating rating = DifficultyRater.Rate(PuzzleText.Parse(TestPuzzles.FishSample));
 
-        Assert.Equal(Difficulty.Advanced, rating.Difficulty);
-        Assert.False(rating.SolvedLogically);
-        Assert.Equal("naked-pair", rating.HardestTechniqueId);
-        Assert.Equal(400, rating.HardestRank);
-        Assert.Equal(29, rating.StepCount);
+        Assert.Equal(Difficulty.Fish, rating.Difficulty);
+        Assert.True(rating.SolvedLogically);
+        Assert.Equal("sashimi-fish", rating.HardestTechniqueId);
+        Assert.Equal("Sashimi Fish", rating.HardestTechniqueName);
+        Assert.Equal(880, rating.HardestRank);
+        Assert.Equal(63, rating.StepCount);
         Assert.Equal(25, rating.ClueCount);
     }
 
+    [Theory]
+    [InlineData(Difficulty.Uniqueness, "bug-plus-one", 740, 56, 25)]
+    [InlineData(Difficulty.Wings, "xy-wing", 900, 70, 23)]
+    [InlineData(Difficulty.Coloring, "simple-colors", 1000, 68, 25)]
+    [InlineData(Difficulty.Chains, "xy-chain", 1150, 67, 24)]
+    [InlineData(Difficulty.Forcing, "forcing-chain", 1300, 68, 25)]
+    public void Rate_generated_band_samples_exactly(
+        Difficulty expectedDifficulty,
+        string expectedTechniqueId,
+        int expectedRank,
+        int expectedSteps,
+        int expectedClues)
+    {
+        string sample = expectedDifficulty switch
+        {
+            Difficulty.Uniqueness => TestPuzzles.UniquenessSample,
+            Difficulty.Wings => TestPuzzles.WingsSample,
+            Difficulty.Coloring => TestPuzzles.ColoringSample,
+            Difficulty.Chains => TestPuzzles.ChainsSample,
+            Difficulty.Forcing => TestPuzzles.ForcingSample,
+            _ => throw new InvalidOperationException(),
+        };
+
+        DifficultyRating rating = DifficultyRater.Rate(PuzzleText.Parse(sample));
+
+        Assert.Equal(expectedDifficulty, rating.Difficulty);
+        Assert.True(rating.SolvedLogically);
+        Assert.Equal(expectedTechniqueId, rating.HardestTechniqueId);
+        Assert.Equal(expectedRank, rating.HardestRank);
+        Assert.Equal(expectedSteps, rating.StepCount);
+        Assert.Equal(expectedClues, rating.ClueCount);
+    }
+
     [Fact]
-    public void Rate_with_a_weaker_catalog_reports_advanced_for_a_locked_candidates_puzzle()
+    public void Rate_reports_a_puzzle_it_cannot_solve_at_the_hardest_band()
+    {
+        DifficultyRating rating = DifficultyRater.Rate(PuzzleText.Parse(TestPuzzles.BeyondCatalogueSample));
+
+        Assert.Equal(Difficulty.Forcing, rating.Difficulty);
+        Assert.False(rating.SolvedLogically);
+        Assert.Equal("forcing-net", rating.HardestTechniqueId);
+        Assert.Equal(1400, rating.HardestRank);
+        Assert.Equal(5, rating.StepCount);
+        Assert.Equal(21, rating.ClueCount);
+    }
+
+    [Fact]
+    public void Rate_with_a_weaker_catalog_reports_hardest_band_for_a_locked_candidates_puzzle()
     {
         DifficultyRating rating = DifficultyRater.Rate(
             PuzzleText.Parse(TestPuzzles.LockedCandidatesSample),
             SinglesOnlyCatalog);
 
-        Assert.Equal(Difficulty.Advanced, rating.Difficulty);
+        Assert.Equal(Difficulty.Forcing, rating.Difficulty);
         Assert.False(rating.SolvedLogically);
         Assert.NotNull(rating.HardestTechniqueId);
         Assert.True(rating.HardestRank <= 200);
@@ -80,11 +127,11 @@ public class DifficultyRaterTests
     }
 
     [Fact]
-    public void Rate_empty_board_as_advanced_with_no_steps()
+    public void Rate_empty_board_at_hardest_band_with_no_steps()
     {
         DifficultyRating rating = DifficultyRater.Rate(Board.Empty());
 
-        Assert.Equal(Difficulty.Advanced, rating.Difficulty);
+        Assert.Equal(Difficulty.Forcing, rating.Difficulty);
         Assert.False(rating.SolvedLogically);
         Assert.Null(rating.HardestTechniqueId);
         Assert.Null(rating.HardestTechniqueName);
@@ -97,16 +144,16 @@ public class DifficultyRaterTests
     public void Rate_reports_consistent_but_unsolvable_and_conflicting_boards_as_not_solved()
     {
         DifficultyRating stuck = DifficultyRater.Rate(PuzzleText.Parse(TestPuzzles.UnsolvableConsistent));
-        Assert.Equal(Difficulty.Advanced, stuck.Difficulty);
+        Assert.Equal(Difficulty.Forcing, stuck.Difficulty);
         Assert.False(stuck.SolvedLogically);
 
-        // One elimination is still sound before the solver runs out of candidates.
-        Assert.Equal(1, stuck.StepCount);
-        Assert.Equal("locked-candidates", stuck.HardestTechniqueId);
+        // Sound eliminations can still be made before the solver runs out of candidates.
+        Assert.True(stuck.StepCount > 0);
+        Assert.Equal("forcing-chain", stuck.HardestTechniqueId);
         Assert.Equal(9, stuck.ClueCount);
 
         DifficultyRating conflict = DifficultyRater.Rate(PuzzleText.Parse(TestPuzzles.RowConflict));
-        Assert.Equal(Difficulty.Advanced, conflict.Difficulty);
+        Assert.Equal(Difficulty.Forcing, conflict.Difficulty);
         Assert.False(conflict.SolvedLogically);
         Assert.Equal(0, conflict.StepCount);
         Assert.Equal(2, conflict.ClueCount);
@@ -122,15 +169,24 @@ public class DifficultyRaterTests
     [InlineData(TechniqueTier.Singles, Difficulty.SinglesOnly)]
     [InlineData(TechniqueTier.Intersections, Difficulty.LockedCandidates)]
     [InlineData(TechniqueTier.Subsets, Difficulty.Subsets)]
-    [InlineData(TechniqueTier.Fish, Difficulty.Advanced)]
-    [InlineData(TechniqueTier.Wings, Difficulty.Advanced)]
-    [InlineData(TechniqueTier.Coloring, Difficulty.Advanced)]
-    [InlineData(TechniqueTier.Chains, Difficulty.Advanced)]
-    [InlineData(TechniqueTier.Forcing, Difficulty.Advanced)]
-    [InlineData(TechniqueTier.Uniqueness, Difficulty.Advanced)]
+    [InlineData(TechniqueTier.Uniqueness, Difficulty.Uniqueness)]
+    [InlineData(TechniqueTier.Fish, Difficulty.Fish)]
+    [InlineData(TechniqueTier.Wings, Difficulty.Wings)]
+    [InlineData(TechniqueTier.Coloring, Difficulty.Coloring)]
+    [InlineData(TechniqueTier.Chains, Difficulty.Chains)]
+    [InlineData(TechniqueTier.Forcing, Difficulty.Forcing)]
     public void BandOf_maps_technique_tiers(TechniqueTier tier, Difficulty expected)
     {
         Assert.Equal(expected, DifficultyRater.BandOf(tier));
+    }
+
+    [Fact]
+    public void Difficulty_ladder_has_nine_ordered_levels()
+    {
+        Difficulty[] levels = Enum.GetValues<Difficulty>();
+
+        Assert.Equal(9, levels.Length);
+        Assert.Equal(Enumerable.Range(0, 9), levels.Select(level => (int)level));
     }
 }
 
@@ -172,7 +228,12 @@ public class PuzzleGeneratorTests
     [InlineData(Difficulty.SinglesOnly)]
     [InlineData(Difficulty.LockedCandidates)]
     [InlineData(Difficulty.Subsets)]
-    [InlineData(Difficulty.Advanced)]
+    [InlineData(Difficulty.Uniqueness)]
+    [InlineData(Difficulty.Fish)]
+    [InlineData(Difficulty.Wings)]
+    [InlineData(Difficulty.Coloring)]
+    [InlineData(Difficulty.Chains)]
+    [InlineData(Difficulty.Forcing)]
     public void Generate_builds_unique_puzzles_that_rate_at_the_requested_difficulty(Difficulty difficulty)
     {
         foreach (ulong seed in new ulong[] { 1, 2 })
@@ -184,7 +245,7 @@ public class PuzzleGeneratorTests
             Assert.Equal(seed, generated.Seed);
             Assert.Equal(difficulty, generated.Difficulty);
             Assert.Equal(difficulty, generated.Rating.Difficulty);
-            Assert.Equal(difficulty == Difficulty.Advanced, !generated.Rating.SolvedLogically);
+            Assert.True(generated.Rating.SolvedLogically);
 
             // The solution is complete and consistent, and puzzle clues are exactly its givens.
             Assert.True(ConsistencyChecker.Check(solution).IsSolved);
@@ -222,14 +283,14 @@ public class PuzzleGeneratorTests
     }
 
     [Fact]
-    public void Generated_advanced_sample_matches_the_pinned_puzzle_and_solution()
+    public void Generated_fish_sample_matches_the_pinned_puzzle_and_solution()
     {
-        GeneratedPuzzle generated = PuzzleGenerator.Generate(1, Difficulty.Advanced);
+        GeneratedPuzzle generated = PuzzleGenerator.Generate(1, Difficulty.Fish);
 
-        Assert.Equal(TestPuzzles.AdvancedSample, PuzzleText.Format(generated.Puzzle));
-        Assert.Equal(TestPuzzles.AdvancedSampleSolution, PuzzleText.Format(generated.Solution));
-        Assert.False(generated.Rating.SolvedLogically);
-        Assert.Equal(Difficulty.Advanced, generated.Rating.Difficulty);
+        Assert.Equal(TestPuzzles.FishSample, PuzzleText.Format(generated.Puzzle));
+        Assert.Equal(TestPuzzles.FishSampleSolution, PuzzleText.Format(generated.Solution));
+        Assert.True(generated.Rating.SolvedLogically);
+        Assert.Equal(Difficulty.Fish, generated.Rating.Difficulty);
     }
 
     [Fact]

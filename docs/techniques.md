@@ -3,7 +3,22 @@
 The catalogue is also the difficulty ladder: `LogicalSolver` always applies the
 lowest-ranked technique that applies, and a puzzle's difficulty is determined by
 the hardest technique it requires. `Rank` is authoritative for ordering; ranks are
-unique and spaced for later insertion. `Tier` groups techniques by family.
+unique and spaced for future insertion. `Tier` groups techniques by family and maps
+directly to one of the nine calibrated difficulty levels.
+
+## Nine-level difficulty ladder
+
+| Level | `Difficulty` | UI name | Techniques that define the band |
+|---:|---|---|---|
+| 0 | `SinglesOnly` | Beginner | Naked Single, Hidden Single |
+| 1 | `LockedCandidates` | Easy | Locked Candidate |
+| 2 | `Subsets` | Medium | Naked/Hidden Pair, Triple, Quad |
+| 3 | `Uniqueness` | Tricky | Unique Rectangle Types 1–4, BUG+1 |
+| 4 | `Fish` | Hard | X-Wing, Swordfish, Jellyfish, Finned Fish, Sashimi Fish |
+| 5 | `Wings` | Expert | XY-Wing, XYZ-Wing |
+| 6 | `Coloring` | Master | Simple Colors, Fishy Cycle |
+| 7 | `Chains` | Extreme | X-Chain, XY-Chain, Alternating Inference Chain |
+| 8 | `Forcing` | Nightmare | Forcing Chain, Forcing Net |
 
 ## Implemented
 
@@ -18,24 +33,38 @@ unique and spaced for later insertion. `Tier` groups techniques by family.
 | 550 | Hidden Triple | Subsets | `hidden-triple` | M2 |
 | 600 | Naked Quad | Subsets | `naked-quad` | M2 |
 | 650 | Hidden Quad | Subsets | `hidden-quad` | M2 |
+| 700 | Unique Rectangle Type 1 | Uniqueness | `unique-rectangle-type-1` | M6 |
+| 710 | Unique Rectangle Type 2 | Uniqueness | `unique-rectangle-type-2` | M6 |
+| 720 | Unique Rectangle Type 3 | Uniqueness | `unique-rectangle-type-3` | M6 |
+| 730 | Unique Rectangle Type 4 | Uniqueness | `unique-rectangle-type-4` | M6 |
+| 740 | BUG+1 | Uniqueness | `bug-plus-one` | M6 |
+| 800 | X-Wing | Fish | `x-wing` | M6 |
+| 820 | Swordfish | Fish | `swordfish` | M6 |
+| 840 | Jellyfish | Fish | `jellyfish` | M6 |
+| 860 | Finned Fish | Fish | `finned-fish` | M6 |
+| 880 | Sashimi Fish | Fish | `sashimi-fish` | M6 |
+| 900 | XY-Wing | Wings | `xy-wing` | M6 |
+| 920 | XYZ-Wing | Wings | `xyz-wing` | M6 |
+| 1000 | Simple Colors | Coloring | `simple-colors` | M6 |
+| 1050 | Fishy Cycle | Coloring | `fishy-cycle` | M6 |
+| 1100 | X-Chain | Chains | `x-chain` | M6 |
+| 1150 | XY-Chain | Chains | `xy-chain` | M6 |
+| 1200 | Alternating Inference Chain | Chains | `alternating-inference-chain` | M6 |
+| 1300 | Forcing Chain | Forcing | `forcing-chain` | M6 |
+| 1400 | Forcing Net | Forcing | `forcing-net` | M6 |
+
+Uniqueness-based techniques assume the puzzle has exactly one solution, which our
+generator guarantees (and the exact solver checks before accepting a puzzle).
 
 ## Planned
 
-Order and ranks are provisional until calibrated against real puzzles (M6).
-Names in parentheses are the equivalents in the Enjoy Sudoku manual.
+The M6 advanced catalogue is complete. Remaining future additions can use the free
+rank slots between and after the existing families:
 
 | Technique | Tier | Target |
 |---|---|---|
-| X-Wing, Swordfish, Jellyfish | Fish | M6 |
-| Finned Fish, Sashimi Fish | Fish | M6 |
-| XY-Wing, XYZ-Wing | Wings | M6 |
-| Simple Colors, X-Chain, Fishy Cycle | Coloring / Chains | M6 |
-| Unique Rectangle types 1, 2, 3 (pair/triple/quad), 4 | Uniqueness | M6 |
-| BUG / BUG+1 (BUG) | Uniqueness | M6 |
-| Alternating Inference Chains, forcing chains/nets, ALS | Chains / Forcing | M6+ |
-
-Uniqueness-based techniques assume the puzzle has exactly one solution, which our
-generator guarantees.
+| ALS (Almost Locked Sets) and ALS-based chains/nets | Chains / Forcing | M6+ |
+| Additional fish/wing/uniqueness variants as needed | Fish / Wings / Uniqueness | M6+ |
 
 ## Adding a technique
 
@@ -85,3 +114,51 @@ Create `src/Sudoku.Core/Techniques/Steps/<Name>.cs` implementing `ITechnique`:
   exactly k; every other candidate in those k cells is eliminated. Digits confined
   to a single cell (hidden singles) are excluded. Implemented once in
   `HiddenSubsetTechnique`.
+- **Unique Rectangles (Types 1–4)** — shared geometry in
+  `UniqueRectangleSupport`: two rows and two columns spanning exactly two boxes.
+  Type 1 removes the floor pair from a guardian corner with extras. Type 2 removes
+  the shared roof extra from common peers of two roofs. Type 3 treats the roof
+  extras as a virtual cell and combines it with helper cells in a common house to
+  form a naked pair/triple/quad. Type 4 removes the non-confined pair digit from
+  the roofs when the other pair digit is confined to them in a common house.
+- **BUG+1** — expects every unsolved cell to be bivalue except one trivalue cell,
+  and every unsolved digit to appear twice per house (three times for the forced
+  digit in the trivalue cell's houses). The forced digit is placed in the trivalue
+  cell.
+- **Basic fish (X-Wing, Swordfish, Jellyfish)** — shared in `BasicFishTechnique`.
+  For one digit, choose N rows (or N columns) whose candidates each sit in 2..N
+  lines; when their combined cover lines number N, eliminate the digit from the
+  cover lines outside the base lines. N is 2, 3, or 4 respectively.
+- **Finned and Sashimi fish** — shared in `FinnedFishTechnique`, sizes 2–4. A base
+  set of N rows/columns has N core cover lines plus one or more fin candidates,
+  all fins lying in one box. Full-core patterns are Finned Fish; patterns with at
+  least one missing corner are Sashimi Fish. Eliminations are cover-line cells in
+  the fin box outside the base lines.
+- **XY-Wing** — a bivalue pivot `{X,Y}` and two bivalue wings `{X,Z}`, `{Y,Z}` that
+  both see the pivot; at least one wing is `Z`, so `Z` is eliminated from cells
+  seeing both wings.
+- **XYZ-Wing** — a trivalue pivot `{X,Y,Z}` and two bivalue wings `{X,Z}`, `{Y,Z}`
+  that both see the pivot; at least one of the three cells is `Z`, so `Z` is
+  eliminated from cells seeing all three.
+- **Simple Colors** — for one digit, conjugate pairs (two candidates in a house)
+  form alternating-color components. A color appearing twice in a house is false
+  (color wrap, removing all candidates of that color); an outside candidate that
+  sees both colors is eliminated (color trap).
+- **Fishy Cycle** — searches closed alternating strong/weak single-digit loops
+  (X-Cycles). A same-parity clash removes that parity; an outside candidate seeing
+  both parities is eliminated. Search is bounded and deterministic.
+- **X-Chain** — a single-digit alternating chain starting and ending with strong
+  links; at least one endpoint is true, so the digit is eliminated from cells
+  seeing both endpoints.
+- **XY-Chain** — a chain of bivalue cells where consecutive cells see each other
+  and share a candidate, starting and ending on the same digit `X`; at least one
+  endpoint is `X`, so `X` is eliminated from cells seeing both endpoints.
+- **Alternating Inference Chain (AIC)** — candidate nodes linked by strong links
+  (bivalue cells and conjugate pairs) and weak links (same cell or same digit in
+  peer cells). Chains start and end with strong links; any candidate weakly linked
+  to both endpoints is eliminated.
+- **Forcing Chain** — assumes a candidate, propagates naked/hidden singles, and
+  eliminates the candidate if propagation reaches a contradiction.
+- **Forcing Net** — assumes a candidate, propagates singles, then branches on the
+  most constrained cell up to a bounded depth; eliminates the candidate when every
+  branch contradicts.
