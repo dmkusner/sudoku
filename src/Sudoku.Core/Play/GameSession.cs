@@ -1,4 +1,5 @@
 using Sudoku.Core.Model;
+using Sudoku.Core.Parsing;
 using Sudoku.Core.Solving;
 using Sudoku.Core.Techniques;
 using Sudoku.Core.Validation;
@@ -116,6 +117,29 @@ public sealed class GameSession
     /// <summary>True when every cell is filled and no digit is duplicated. Does not affect <see cref="LastValidation"/>.</summary>
     public bool IsSolved => IsComplete && ConsistencyChecker.Check(BuildBoard()).IsSolved;
 
+    /// <summary>What puzzle is being played (generated, daily, or manual), or null for a bare session.</summary>
+    public GameMetadata? Metadata { get; private set; }
+
+    /// <summary>True once <see cref="RevealSolution"/> has filled the grid; undo restores the previous value.</summary>
+    public bool SolutionRevealed { get; private set; }
+
+    /// <summary>The original clues as an 81-character puzzle string; player entries and marks are omitted.</summary>
+    public string PuzzleText
+    {
+        get
+        {
+            var chars = new char[Board.CellCount];
+            for (int cell = 0; cell < Board.CellCount; cell++)
+            {
+                chars[cell] = _givens[cell] && _values[cell] != 0
+                    ? (char)('0' + _values[cell])
+                    : '.';
+            }
+
+            return new string(chars);
+        }
+    }
+
     public int ValueAt(int cellIndex)
     {
         ValidateCellIndex(cellIndex);
@@ -179,7 +203,7 @@ public sealed class GameSession
     }
 
     /// <summary>Starts a game from a puzzle: every placed digit in <paramref name="puzzle"/> becomes a locked clue.</summary>
-    public void StartGame(Board puzzle)
+    public void StartGame(Board puzzle, GameMetadata? metadata = null)
     {
         ArgumentNullException.ThrowIfNull(puzzle);
 
@@ -187,6 +211,8 @@ public sealed class GameSession
         Array.Clear(_givens);
         Array.Clear(_marks);
         Array.Clear(_eliminations);
+        Metadata = metadata;
+        SolutionRevealed = false;
         ClearColoringArrays();
         for (int cell = 0; cell < Board.CellCount; cell++)
         {
@@ -213,6 +239,8 @@ public sealed class GameSession
         Array.Clear(_marks);
         Array.Clear(_eliminations);
         ClearColoringArrays();
+        Metadata = GameMetadata.Manual;
+        SolutionRevealed = false;
         Phase = GamePhase.EnteringPuzzle;
         Mode = EntryMode.Value;
         ResetHistory();
@@ -245,6 +273,7 @@ public sealed class GameSession
         Phase = GamePhase.Playing;
         Mode = EntryMode.Value;
         Array.Clear(_eliminations);
+        SolutionRevealed = false;
         ResetHistory();
         ClearTransientState();
         if (!IsEmpty(SelectedCell))
@@ -404,6 +433,7 @@ public sealed class GameSession
         PushUndo();
         Array.Clear(_eliminations);
         ClearColoringArrays();
+        SolutionRevealed = false;
         for (int cell = 0; cell < Board.CellCount; cell++)
         {
             if (!_givens[cell])
@@ -632,10 +662,162 @@ public sealed class GameSession
             }
         }
 
+        SolutionRevealed = true;
         ClearTransientState();
         return solved.Count == SolutionCount.Multiple
             ? new RevealResult(RevealStatus.Revealed, "Solution revealed - note that this grid has more than one solution. Undo brings your grid back.")
             : new RevealResult(RevealStatus.Revealed, "Solution revealed. Undo brings your grid back.");
+    }
+
+    /// <summary>A deep copy of the full persistent game state.</summary>
+    public GameState ExportState() => new(
+        (int[])_values.Clone(),
+        (bool[])_givens.Clone(),
+        (ushort[])_marks.Clone(),
+        (ushort[])_eliminations.Clone(),
+        (int[])_cellColors.Clone(),
+        (int[])_candidateColors.Clone(),
+        SelectedCell,
+        Mode,
+        Phase,
+        SolutionRevealed);
+
+    /// <summary>
+    /// Replaces the session with a previously exported state. Undo/redo history and
+    /// transient state (hint, validation) are cleared. Throws <see cref="ArgumentException"/>
+    /// when the state is malformed.
+    /// </summary>
+    public void LoadState(GameState state, GameMetadata? metadata)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ValidateState(state);
+
+        Array.Copy(state.Values, _values, Board.CellCount);
+        Array.Copy(state.Givens, _givens, Board.CellCount);
+        Array.Copy(state.Marks, _marks, Board.CellCount);
+        Array.Copy(state.Eliminations, _eliminations, Board.CellCount);
+        Array.Copy(state.CellColors, _cellColors, Board.CellCount);
+        Array.Copy(state.CandidateColors, _candidateColors, _candidateColors.Length);
+        SelectedCell = state.SelectedCell;
+        Mode = state.Mode;
+        Phase = state.Phase;
+        SolutionRevealed = state.SolutionRevealed;
+        Metadata = metadata;
+        ResetHistory();
+        ClearTransientState();
+    }
+
+    /// <summary>Captures the current game for saving under an id and timestamp.</summary>
+    public SavedGame CreateSavedGame(string id, DateTimeOffset savedAtUtc)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            throw new ArgumentException("A saved game needs a non-empty id.", nameof(id));
+        }
+
+        return new SavedGame(id, savedAtUtc, Metadata, PuzzleText, ExportState());
+    }
+
+    /// <summary>
+    /// Restores a saved game, validating its state and that the stored puzzle clues match.
+    /// Throws <see cref="ArgumentException"/> for malformed or inconsistent data.
+    /// </summary>
+    public void LoadSavedGame(SavedGame savedGame)
+    {
+        ArgumentNullException.ThrowIfNull(savedGame);
+        ValidateState(savedGame.State);
+
+        if (!Sudoku.Core.Parsing.PuzzleText.TryParse(savedGame.Puzzle, out Board? clues, out string? error))
+        {
+            throw new ArgumentException($"Saved game puzzle is invalid: {error}", nameof(savedGame));
+        }
+
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            int expected = savedGame.State.Givens[cell] ? savedGame.State.Values[cell] : 0;
+            if (clues.ValueAt(cell) != expected)
+            {
+                throw new ArgumentException("Saved game puzzle clues do not match its state.", nameof(savedGame));
+            }
+        }
+
+        LoadState(savedGame.State, savedGame.Metadata);
+    }
+
+    private static void ValidateState(GameState state)
+    {
+        if (state.Values is null
+            || state.Givens is null
+            || state.Marks is null
+            || state.Eliminations is null
+            || state.CellColors is null
+            || state.CandidateColors is null)
+        {
+            throw new ArgumentException("Saved game state is missing arrays.", nameof(state));
+        }
+
+        if (state.Values.Length != Board.CellCount
+            || state.Givens.Length != Board.CellCount
+            || state.Marks.Length != Board.CellCount
+            || state.Eliminations.Length != Board.CellCount
+            || state.CellColors.Length != Board.CellCount)
+        {
+            throw new ArgumentException("Saved game state has an invalid cell array length.", nameof(state));
+        }
+
+        if (state.CandidateColors.Length != Board.CellCount * Board.Size)
+        {
+            throw new ArgumentException("Saved game state has an invalid candidate color array length.", nameof(state));
+        }
+
+        if (state.SelectedCell is < 0 or >= Board.CellCount)
+        {
+            throw new ArgumentException("Saved game state has an invalid selected cell.", nameof(state));
+        }
+
+        if (!Enum.IsDefined(state.Mode))
+        {
+            throw new ArgumentException("Saved game state has an invalid entry mode.", nameof(state));
+        }
+
+        if (!Enum.IsDefined(state.Phase))
+        {
+            throw new ArgumentException("Saved game state has an invalid phase.", nameof(state));
+        }
+
+        const ushort digitMask = 0x1FF;
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            int value = state.Values[cell];
+            if (value is < 0 or > 9)
+            {
+                throw new ArgumentException("Saved game state has an invalid cell value.", nameof(state));
+            }
+
+            if (state.Givens[cell] && value == 0)
+            {
+                throw new ArgumentException("Saved game state marks an empty cell as a clue.", nameof(state));
+            }
+
+            if ((state.Marks[cell] & ~digitMask) != 0 || (state.Eliminations[cell] & ~digitMask) != 0)
+            {
+                throw new ArgumentException("Saved game state has an invalid candidate mask.", nameof(state));
+            }
+
+            int cellColor = state.CellColors[cell];
+            if (cellColor != -1 && !ColoringPalette.IsValidColorIndex(cellColor))
+            {
+                throw new ArgumentException("Saved game state has an invalid cell color.", nameof(state));
+            }
+        }
+
+        foreach (int candidateColor in state.CandidateColors)
+        {
+            if (candidateColor != -1 && !ColoringPalette.IsValidColorIndex(candidateColor))
+            {
+                throw new ArgumentException("Saved game state has an invalid candidate color.", nameof(state));
+            }
+        }
     }
 
     private bool MarkedOrFilledByPlayer(int cell) =>
@@ -686,7 +868,8 @@ public sealed class GameSession
         (ushort[])_marks.Clone(),
         (ushort[])_eliminations.Clone(),
         (int[])_cellColors.Clone(),
-        (int[])_candidateColors.Clone());
+        (int[])_candidateColors.Clone(),
+        SolutionRevealed);
 
     private void Restore(Snapshot snapshot)
     {
@@ -696,11 +879,17 @@ public sealed class GameSession
         Array.Copy(snapshot.Eliminations, _eliminations, Board.CellCount);
         Array.Copy(snapshot.CellColors, _cellColors, Board.CellCount);
         Array.Copy(snapshot.CandidateColors, _candidateColors, _candidateColors.Length);
+        SolutionRevealed = snapshot.SolutionRevealed;
     }
 
     /// <summary>True when restoring the snapshot would change the puzzle state (not just scratch colors).</summary>
     private bool ChangesBoard(Snapshot snapshot)
     {
+        if (SolutionRevealed != snapshot.SolutionRevealed)
+        {
+            return true;
+        }
+
         for (int cell = 0; cell < Board.CellCount; cell++)
         {
             if (_values[cell] != snapshot.Values[cell]
@@ -892,4 +1081,5 @@ public sealed record Snapshot(
     ushort[] Marks,
     ushort[] Eliminations,
     int[] CellColors,
-    int[] CandidateColors);
+    int[] CandidateColors,
+    bool SolutionRevealed = false);

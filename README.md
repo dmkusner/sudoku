@@ -10,23 +10,25 @@ See [docs/product.md](docs/product.md) for the vision and roadmap,
 
 ## Status
 
-Milestones **M1–M6 — logic core, generation, playable WPF shell, hint UI, coloring
-tools, and the full technique catalogue**: puzzle parsing, consistency checking,
-exact solver, simplest-first logical solver, techniques through Naked/Hidden
-Singles, Locked Candidates, subsets, Unique Rectangles 1–4, BUG+1, basic and
-finned/sashimi fish, XY/XYZ-Wings, Simple Colors, Fishy Cycle, X-Chain, XY-Chain,
-Alternating Inference Chain, Forcing Chain, and Forcing Net, a calibrated
-technique-based nine-level difficulty rater through `Forcing`, a deterministic
-seeded puzzle generator with daily-puzzle seeds, and a desktop app with a
-custom-drawn board, generated puzzles at all nine difficulty levels, manual puzzle
-entry, pencil marks, on-demand mistake checking, undo/redo, and hints: the simplest
-next step with a plain-English explanation, evidence/conclusion highlights on the
-board, an undoable **Apply step**, and an undoable **Reveal solution**. Coloring
-tools provide a palette of solid colors and alternating two-color pairs for both
-cells and individual candidates, supporting coloring chains and traps as scratch
-work alongside hints.
+Milestones **M1–M7 — logic core, generation, playable WPF shell, hint UI, coloring
+tools, the full technique catalogue, daily puzzles, and local persistence**: puzzle
+parsing, consistency checking, exact solver, simplest-first logical solver,
+techniques through Naked/Hidden Singles, Locked Candidates, subsets, Unique
+Rectangles 1–4, BUG+1, basic and finned/sashimi fish, XY/XYZ-Wings, Simple Colors,
+Fishy Cycle, X-Chain, XY-Chain, Alternating Inference Chain, Forcing Chain, and
+Forcing Net, a calibrated technique-based nine-level difficulty rater through
+`Forcing`, a deterministic seeded puzzle generator with daily-puzzle seeds, and a
+desktop app with a custom-drawn board, generated puzzles at all nine difficulty
+levels, manual puzzle entry, pencil marks, on-demand mistake checking, undo/redo,
+and hints: the simplest next step with a plain-English explanation,
+evidence/conclusion highlights on the board, an undoable **Apply step**, and an
+undoable **Reveal solution**. Coloring tools provide a palette of solid colors and
+alternating two-color pairs for both cells and individual candidates, supporting
+coloring chains and traps as scratch work alongside hints. Daily puzzles at every
+level use date-derived seeds and include a 14-day archive, with saved games,
+per-level statistics, and current/longest daily streaks persisted locally as JSON.
 
-Daily puzzles/archive, saved games, and tutorials arrive in later milestones.
+Tutorials and polish arrive in later milestones.
 
 ## Layout
 
@@ -58,8 +60,10 @@ depending on the mode); `P` toggles pencil marks; `Delete` / `Backspace` / `0` e
 `H` asks for a hint, `Esc` cancels coloring or dismisses the hint; `C` toggles cell
 coloring, `Shift+C` toggles candidate coloring; `Ctrl+Z` undo, `Ctrl+Y` redo. The side
 panel has the same actions as buttons, plus the color palette, `Check for mistakes`
-(duplicate-digit check on demand), `New game`, `Enter a puzzle by hand`, `Clear entries`,
-and `Reveal solution`.
+(duplicate-digit check on demand), `New game`, daily puzzle/archive buttons, saved
+game controls, statistics, `Enter a puzzle by hand`, `Clear entries`, and `Reveal
+solution`. Player data (saved games and statistics) is stored in
+`%LOCALAPPDATA%\Sudoku\player-data.json` and survives restarts.
 Filled player values are blue, clues are dark, pencil marks are small grey digits,
 and conflicts found by a check are highlighted red. A hint is explained in the card
 at the top of the panel and drawn on the board: amber marks the evidence, green marks

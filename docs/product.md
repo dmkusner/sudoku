@@ -60,7 +60,7 @@ Reference material:
 | **M4** *(done)* | Hint UI: simplest-first next step, explanations, highlights, apply step, reveal solution |
 | **M5** *(done)* | Coloring tools (cell + candidate palette, solid and alternating pairs) integrated with hint highlights |
 | **M6** *(done)* | Full technique catalogue through fish, wings, chains, forcing nets; 9-level calibration |
-| **M7** | Daily puzzles, archive, saved games, statistics/streaks |
+| **M7** *(done)* | Daily puzzles, archive, saved games, statistics/streaks |
 | **M8** | Tutorials / learning mode |
 | **M9** | Polish, accessibility, packaging/installer |
 

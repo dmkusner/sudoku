@@ -20,8 +20,9 @@ Everything in Core must be buildable and testable without Windows.
 | `Sudoku.Core.Validation` | `ConsistencyChecker` — duplicate detection, completion check |
 | `Sudoku.Core.Solving` | `ExactSolver` (backtracking, counts solutions up to 2), `LogicalSolver` (simplest-first human solving) |
 | `Sudoku.Core.Techniques` | `ITechnique`, `TechniqueResult`, `TechniqueCatalog`, `TechniqueTier`, individual techniques under `Steps/` |
-| `Sudoku.Core.Generation` | `PuzzleGenerator` (seeded, uniqueness-preserving), `DailySeed`, `Difficulty` / `DifficultyRater`, `GeneratedPuzzle`, `SeededRandom` |
-| `Sudoku.Core.Play` | `GameSession` — one game in progress: grid, clues vs player entries, pencil marks, selection, entry mode, undo/redo, on-demand validation, hints (`HintResult`), reveal (`RevealResult`), scratch coloring; `ColoringPalette` — fixed solid/alternating color pairs |
+| `Sudoku.Core.Generation` | `PuzzleGenerator` (seeded, uniqueness-preserving), `DailySeed`, `DailyArchive`, `Difficulty` / `DifficultyRater`, `GeneratedPuzzle`, `SeededRandom` |
+| `Sudoku.Core.Play` | `GameSession` — one game in progress: grid, clues vs player entries, pencil marks, selection, entry mode, undo/redo, on-demand validation, hints (`HintResult`), reveal (`RevealResult`), scratch coloring; `ColoringPalette` — fixed solid/alternating color pairs; `GameMetadata`, `GameState`, `SavedGame` — persistent game identity/state snapshots |
+| `Sudoku.Core.Persistence` | `PlayerStore` — local JSON persistence; `PlayerData`; `PlayerStatistics` and daily completions/streaks; `PlayerProfile` — in-memory player data with immediate persistence |
 
 ## Board model
 
@@ -220,6 +221,48 @@ coloring work.
   requires the full rating to match that band exactly. The WPF new-game picker
   exposes all nine levels. Curated/generated samples are pinned by tests for every
   band through Forcing.
+
+## Daily puzzles, saved games, statistics, and streaks (M7)
+
+- **Daily archive** — `DailyArchive.RecentDates(today)` lists 14 recent dates
+  newest first (today through 13 days back), and `Label` formats Today, Yesterday,
+  or a date. The WPF side panel offers **Play today's daily** plus a two-column
+  archive at the currently selected difficulty; completed date + level pairs show
+  **Solved**. The daily puzzle itself comes from
+  `PuzzleGenerator.GenerateDaily(date, difficulty)`, so it is deterministic,
+  offline, and identical for every player at a given date and level.
+- **Game metadata and state** — `GameMetadata` records the source (`Generated`,
+  `Daily`, `Manual`), difficulty, and daily date (when applicable).
+  `GameSession.StartGame(puzzle, metadata)` stores it; `GameSession.PuzzleText`
+  exposes the original clues; `ExportState` / `LoadState` round-trip the full grid,
+  clues, pencil marks, applied-hint eliminations, scratch cell/candidate colors,
+  selection, entry mode, phase, and `SolutionRevealed` flag. `CreateSavedGame` and
+  `LoadSavedGame` wrap that state with validation (array lengths, values, masks,
+  colors, enum values, and clue/state consistency). Undo history, hints, and
+  validation results are not persisted.
+- **Saved games** — `PlayerProfile.SaveGame(session)` snapshots the current
+  session with a GUID id and UTC timestamp; `DeleteSavedGame` removes by id.
+  `PlayerProfile.SavedGames` returns newest first. The side panel lists saved games
+  with title (source/date/level), clue/empty counts and save time, with **Load** and
+  **Delete** buttons; saving is disabled during manual entry.
+- **Statistics and streaks** — `PlayerStatistics` tracks games started, games
+  solved, solves per difficulty level, unique `DailyCompletion(date, difficulty)`
+  entries, and current/longest daily streaks. Manual solves count toward total
+  games solved only. Daily streak dates are distinct puzzle dates with at least one
+  completion; `RefreshStreaks(today)` counts back consecutively from today, or from
+  yesterday when today is still open, and decays to 0 after a missed day while
+  longest history remains. The app records a solve only when the grid is solved
+  naturally; revealing the solution sets `SolutionRevealed` (undoable) and does not
+  count. The WPF statistics panel shows total solved/started, daily solves, current
+  and longest daily streak, and per-level solves.
+- **Local store** — `PlayerStore` reads and writes
+  `%LOCALAPPDATA%\Sudoku\player-data.json` (`Sudoku.Core.Persistence`) with
+  `System.Text.Json` (camelCase, enum strings, indented), writing through a `.tmp`
+  file and an overwrite move. Missing or corrupt files load as empty player data.
+  `PlayerProfile` persists after every mutation and surfaces write failures via
+  `LastSaveError` without discarding in-memory progress. The app constructs the
+  profile with the system clock; profile APIs accept a `TimeProvider` for
+  deterministic tests.
 
 ## Environment notes
 

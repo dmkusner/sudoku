@@ -1,9 +1,11 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using System.Windows.Media;
 using Sudoku.Core.Generation;
 using Sudoku.Core.Model;
+using Sudoku.Core.Persistence;
 using Sudoku.Core.Play;
 using Sudoku.Core.Validation;
 
@@ -19,6 +21,18 @@ public enum StatusKind
 
 /// <summary>A difficulty band as shown in the new-game picker.</summary>
 public sealed record DifficultyOption(Difficulty Value, string Name, string Description);
+
+/// <summary>One day in the daily-puzzle archive for the selected difficulty.</summary>
+public sealed record DailyArchiveOption(DateOnly Date, string Label, string Status, bool Completed);
+
+/// <summary>A saved game row in the side panel.</summary>
+public sealed record SavedGameOption(SavedGame Game, string Title, string Detail)
+{
+    public string Id => Game.Id;
+}
+
+/// <summary>One per-difficulty solved count in the statistics panel.</summary>
+public sealed record DifficultyStatOption(string Name, int Count);
 
 /// <summary>What clicking the board does while a coloring tool is active.</summary>
 public enum ColoringTool
@@ -107,6 +121,7 @@ public sealed class ColorPairOption : INotifyPropertyChanged
 public sealed class MainViewModel : INotifyPropertyChanged
 {
     private readonly GameSession _session = new();
+    private readonly PlayerProfile _profile;
     private DifficultyOption _selectedDifficulty;
     private string _statusMessage = string.Empty;
     private StatusKind _statusTone = StatusKind.Info;
@@ -114,9 +129,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private int _activeColorIndex;
     private int? _alternatingPairIndex;
     private int _alternatingSide;
+    private IReadOnlyList<DailyArchiveOption> _dailyArchive = [];
+    private IReadOnlyList<SavedGameOption> _savedGames = [];
+    private bool _solveRecorded;
 
     public MainViewModel()
+        : this(PlayerProfile.CreateDefault())
     {
+    }
+
+    public MainViewModel(PlayerProfile profile)
+    {
+        _profile = profile ?? throw new ArgumentNullException(nameof(profile));
+
         Difficulties =
         [
             new(Difficulty.SinglesOnly, "Beginner", "Solvable with naked and hidden singles."),
@@ -168,6 +193,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ApplyHintCommand = new RelayCommand(ApplyHint, () => HasActiveHint);
         RevealCommand = new RelayCommand(RevealSolution);
 
+        // Daily puzzles, saved games, and statistics:
+        PlayTodayCommand = new RelayCommand(PlayToday);
+        PlayDailyCommand = new RelayCommand(PlayDaily);
+        SaveGameCommand = new RelayCommand(SaveGame, () => Session.Phase == GamePhase.Playing);
+        LoadSavedGameCommand = new RelayCommand(LoadSavedGame);
+        DeleteSavedGameCommand = new RelayCommand(DeleteSavedGame);
+
         // Coloring commands:
         ToggleCellColoringCommand = new RelayCommand(ToggleCellColoring, () => !IsEnteringPuzzle);
         ToggleCandidateColoringCommand = new RelayCommand(ToggleCandidateColoring, () => !IsEnteringPuzzle);
@@ -194,6 +226,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             }
         });
 
+        RebuildDailyArchive();
+        RebuildSavedGames();
         NewGame();
     }
 
@@ -214,6 +248,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             if (value is not null && !Equals(_selectedDifficulty, value))
             {
                 _selectedDifficulty = value;
+                RebuildDailyArchive();
                 OnPropertyChanged();
             }
         }
@@ -260,6 +295,34 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public IReadOnlyList<ColorSwatchOption> SolidColorSwatches { get; }
 
     public IReadOnlyList<ColorPairOption> AlternatingColorPairs { get; }
+
+    public IReadOnlyList<DailyArchiveOption> DailyArchiveDays => _dailyArchive;
+
+    public IReadOnlyList<SavedGameOption> SavedGames => _savedGames;
+
+    public bool HasNoSavedGames => _savedGames.Count == 0;
+
+    public string GamesStatText =>
+        $"Games solved: {_profile.Statistics.GamesSolved} (started {_profile.Statistics.GamesStarted})";
+
+    public string DailyStatText => $"Daily puzzles solved: {_profile.Statistics.DailySolvedCount}";
+
+    public string StreakStatText =>
+        $"Daily streak: {_profile.Statistics.CurrentDailyStreak} day(s) · best {_profile.Statistics.LongestDailyStreak}";
+
+    public IReadOnlyList<DifficultyStatOption> DifficultyStats
+    {
+        get
+        {
+            var stats = new List<DifficultyStatOption>(Difficulties.Count);
+            foreach (DifficultyOption option in Difficulties)
+            {
+                stats.Add(new DifficultyStatOption(option.Name, _profile.Statistics.SolvedCount(option.Value)));
+            }
+
+            return stats;
+        }
+    }
 
     public bool IsPencilMode => Session.Mode == EntryMode.PencilMark;
 
@@ -308,6 +371,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public RelayCommand ApplyHintCommand { get; }
 
     public RelayCommand RevealCommand { get; }
+
+    // Daily puzzles, saved games, and statistics commands:
+    public RelayCommand PlayTodayCommand { get; }
+
+    public RelayCommand PlayDailyCommand { get; }
+
+    public RelayCommand SaveGameCommand { get; }
+
+    public RelayCommand LoadSavedGameCommand { get; }
+
+    public RelayCommand DeleteSavedGameCommand { get; }
 
     // Coloring-related commands:
     public RelayCommand ToggleCellColoringCommand { get; }
@@ -376,18 +450,57 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private void NewGame()
     {
         _coloringTool = ColoringTool.None;
+        GeneratedPuzzle generated;
         try
         {
             ulong seed = unchecked((ulong)Random.Shared.NextInt64());
-            GeneratedPuzzle generated = PuzzleGenerator.Generate(seed, SelectedDifficulty.Value);
-            Session.StartGame(generated.Puzzle);
-            SetStatus($"New {SelectedDifficulty.Name} puzzle - {generated.Rating.ClueCount} clues. Good luck!", StatusKind.Info);
+            generated = PuzzleGenerator.Generate(seed, SelectedDifficulty.Value);
         }
         catch (Exception ex)
         {
             SetStatus($"Could not generate a puzzle: {ex.Message}", StatusKind.Error);
+            Refresh();
+            return;
         }
 
+        Session.StartGame(generated.Puzzle, GameMetadata.Generated(SelectedDifficulty.Value));
+        _solveRecorded = false;
+        _profile.RecordGameStarted();
+        SetStatus($"New {SelectedDifficulty.Name} puzzle - {generated.Rating.ClueCount} clues. Good luck!", StatusKind.Info);
+        Refresh();
+    }
+
+    private void PlayToday() => PlayDaily(_profile.Today);
+
+    private void PlayDaily(object? parameter)
+    {
+        if (parameter is DailyArchiveOption option)
+        {
+            PlayDaily(option.Date);
+        }
+    }
+
+    private void PlayDaily(DateOnly date)
+    {
+        _coloringTool = ColoringTool.None;
+        GeneratedPuzzle generated;
+        try
+        {
+            generated = PuzzleGenerator.GenerateDaily(date, SelectedDifficulty.Value);
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not generate the daily puzzle: {ex.Message}", StatusKind.Error);
+            Refresh();
+            return;
+        }
+
+        Session.StartGame(generated.Puzzle, GameMetadata.Daily(date, SelectedDifficulty.Value));
+        _solveRecorded = false;
+        _profile.RecordGameStarted();
+        SetStatus(
+            $"Daily {SelectedDifficulty.Name} puzzle for {DailyArchive.DisplayDate(date)} - {generated.Rating.ClueCount} clues. Good luck!",
+            StatusKind.Info);
         Refresh();
     }
 
@@ -395,6 +508,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         _coloringTool = ColoringTool.None;
         Session.StartManualEntry();
+        _solveRecorded = false;
         SetStatus("Type the puzzle's clues, then choose Start solving. Erase removes the selected clue.", StatusKind.Info);
         Refresh();
     }
@@ -403,6 +517,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (Session.TryStartSolving(out string? error))
         {
+            _solveRecorded = false;
+            _profile.RecordGameStarted();
             SetStatus("Puzzle locked in. Good luck!", StatusKind.Info);
         }
         else if (error is not null)
@@ -508,13 +624,76 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         if (Session.IsSolved)
         {
-            SetStatus("Solved! Every row, column, and box is complete and conflict-free.", StatusKind.Success);
+            bool newDaily = RecordSolveIfNeeded();
+            SetStatus(SolvedStatusMessage(newDaily), StatusKind.Success);
         }
         else
         {
             SetStatus($"Applied: {step.Summary}", StatusKind.Info);
         }
 
+        Refresh();
+    }
+
+    private void SaveGame()
+    {
+        if (Session.Phase != GamePhase.Playing)
+        {
+            return;
+        }
+
+        _profile.SaveGame(Session);
+        RebuildSavedGames();
+        SetStatus(
+            _profile.LastSaveError is null
+                ? "Game saved. You can reload it from Saved games at any time."
+                : $"Game saved, but player data could not be written: {_profile.LastSaveError}",
+            _profile.LastSaveError is null ? StatusKind.Info : StatusKind.Error);
+        Refresh();
+    }
+
+    private void LoadSavedGame(object? parameter)
+    {
+        if (parameter is not SavedGameOption option)
+        {
+            return;
+        }
+
+        try
+        {
+            Session.LoadSavedGame(option.Game);
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not load the saved game: {ex.Message}", StatusKind.Error);
+            Refresh();
+            return;
+        }
+
+        _coloringTool = ColoringTool.None;
+        _solveRecorded = Session.IsSolved || Session.SolutionRevealed;
+        if (option.Game.Metadata is { } metadata && (int)metadata.Difficulty >= 0 && (int)metadata.Difficulty < Difficulties.Count)
+        {
+            SelectedDifficulty = Difficulties[(int)metadata.Difficulty];
+        }
+
+        SetStatus($"Loaded saved game: {option.Title}.", StatusKind.Info);
+        Refresh();
+    }
+
+    private void DeleteSavedGame(object? parameter)
+    {
+        if (parameter is not SavedGameOption option || !_profile.DeleteSavedGame(option.Id))
+        {
+            return;
+        }
+
+        RebuildSavedGames();
+        SetStatus(
+            _profile.LastSaveError is null
+                ? "Saved game deleted."
+                : $"Saved game deleted, but player data could not be written: {_profile.LastSaveError}",
+            _profile.LastSaveError is null ? StatusKind.Info : StatusKind.Error);
         Refresh();
     }
 
@@ -715,7 +894,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         else if (Session.IsSolved)
         {
-            SetStatus("Solved! Every row, column, and box is complete and conflict-free.", StatusKind.Success);
+            bool newDaily = RecordSolveIfNeeded();
+            SetStatus(SolvedStatusMessage(newDaily), StatusKind.Success);
         }
         else
         {
@@ -723,6 +903,116 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         Refresh();
+    }
+
+    private bool RecordSolveIfNeeded()
+    {
+        if (_solveRecorded || !Session.IsSolved || Session.SolutionRevealed)
+        {
+            return false;
+        }
+
+        _solveRecorded = true;
+        bool newDaily = _profile.RecordGameSolved(Session.Metadata);
+        if (newDaily)
+        {
+            RebuildDailyArchive();
+        }
+
+        return newDaily;
+    }
+
+    private string SolvedStatusMessage(bool newDaily)
+    {
+        string message = "Solved! Every row, column, and box is complete and conflict-free.";
+        if (newDaily)
+        {
+            int streak = _profile.Statistics.CurrentDailyStreak;
+            message += $" Daily streak: {streak} day{(streak == 1 ? string.Empty : "s")}.";
+        }
+
+        return message;
+    }
+
+    private void RebuildDailyArchive()
+    {
+        DateOnly today = _profile.Today;
+        Difficulty difficulty = SelectedDifficulty.Value;
+        var items = new List<DailyArchiveOption>(DailyArchive.DefaultWindowDays);
+        foreach (DateOnly date in DailyArchive.RecentDates(today))
+        {
+            bool completed = _profile.Statistics.HasCompletedDaily(date, difficulty);
+            items.Add(new DailyArchiveOption(date, DailyArchive.Label(date, today), completed ? "Solved" : "Play", completed));
+        }
+
+        _dailyArchive = items;
+        OnPropertyChanged(nameof(DailyArchiveDays));
+    }
+
+    private void RebuildSavedGames()
+    {
+        var items = new List<SavedGameOption>();
+        foreach (SavedGame saved in _profile.SavedGames)
+        {
+            items.Add(new SavedGameOption(saved, DescribeSavedGame(saved), DescribeSavedGameDetail(saved)));
+        }
+
+        _savedGames = items;
+        OnPropertyChanged(nameof(SavedGames));
+        OnPropertyChanged(nameof(HasNoSavedGames));
+    }
+
+    private string DescribeSavedGame(SavedGame saved)
+    {
+        GameMetadata? metadata = saved.Metadata;
+        if (metadata is null || metadata.Source == PuzzleSource.Manual)
+        {
+            return "Manual puzzle";
+        }
+
+        string difficulty = DifficultyName(metadata.Difficulty);
+        if (metadata.Source == PuzzleSource.Daily)
+        {
+            DateOnly date = metadata.DailyDate ?? _profile.Today;
+            return $"Daily · {DailyArchive.DisplayDate(date)} · {difficulty}";
+        }
+
+        return $"{difficulty} puzzle";
+    }
+
+    private string DescribeSavedGameDetail(SavedGame saved)
+    {
+        int clues = 0;
+        int remaining = 0;
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            if (saved.State.Givens[cell] && saved.State.Values[cell] != 0)
+            {
+                clues++;
+            }
+
+            if (saved.State.Values[cell] == 0)
+            {
+                remaining++;
+            }
+        }
+
+        string cells = remaining == 0 ? "complete" : $"{remaining} empty";
+        string savedAt = saved.SavedAtUtc.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture);
+        return $"{clues} clues · {cells} · saved {savedAt}";
+    }
+
+    private string DifficultyName(Difficulty difficulty)
+    {
+        foreach (DifficultyOption option in Difficulties)
+        {
+            if (option.Value == difficulty)
+            {
+                return option.Name;
+            }
+        }
+
+        return difficulty.ToString();
     }
 
     private void SetStatus(string message, StatusKind tone)
