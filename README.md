@@ -55,6 +55,25 @@ Run the app (Windows only, since it is WPF):
 & "$env:USERPROFILE\.dotnet\dotnet.exe" run --project src/Sudoku.App
 ```
 
+## Version bumps
+
+The version is centralized in `Directory.Build.props` and follows Semantic Versioning.
+Use `tools/bump-version.ps1` to update the package, assembly, and file versions:
+
+```powershell
+./tools/bump-version.ps1 minor
+./tools/bump-version.ps1 patch
+./tools/bump-version.ps1 major
+```
+
+Add `-Commit` to commit only `Directory.Build.props`, `-Tag` to create an annotated
+`v<version>` tag, and `-Push` to push both the current branch and tag:
+
+```powershell
+./tools/bump-version.ps1 minor -Commit -Tag
+./tools/bump-version.ps1 minor -Commit -Tag -Push
+```
+
 Controls: arrow keys move the selection; `1`–`9` enter a digit (value or pencil mark
 depending on the mode); `P` toggles pencil marks; `Delete` / `Backspace` / `0` erase;
 `H` asks for a hint, `Esc` cancels coloring or dismisses the hint; `C` toggles cell
