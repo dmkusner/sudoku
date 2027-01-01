@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Sudoku.Core.Model;
 using Sudoku.Core.Play;
+using Sudoku.Core.Learning;
 
 namespace Sudoku.Core.Persistence;
 
@@ -69,6 +70,8 @@ public sealed class PlayerStore
             List<SavedGame> savedGames = data.SavedGames ?? [];
             data.SavedGames = [.. savedGames.Where(IsUsableSavedGame)];
             data.Statistics ??= new PlayerStatistics();
+            data.TutorialProgress ??= new TutorialProgress();
+            data.TutorialProgress.Normalize();
             data.Statistics.Normalize();
             return data;
         }
@@ -84,6 +87,8 @@ public sealed class PlayerStore
         ArgumentNullException.ThrowIfNull(data);
         data.SavedGames ??= [];
         data.Statistics ??= new PlayerStatistics();
+        data.TutorialProgress ??= new TutorialProgress();
+        data.TutorialProgress.Normalize();
         data.Statistics.Normalize();
 
         Directory.CreateDirectory(DataDirectory);
