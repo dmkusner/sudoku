@@ -144,7 +144,10 @@ public sealed class SudokuBoardView : FrameworkElement
                 fill = PeerBackground;
             }
 
-            if (selectedValue != 0 && cell != selected && session.ValueAt(cell) == selectedValue)
+            if (selectedValue != 0 &&
+                cell != selected &&
+                (session.ValueAt(cell) == selectedValue ||
+                 (session.ValueAt(cell) == 0 && session.MarksAt(cell).Contains(selectedValue))))
             {
                 fill = SameDigitBackground;
             }
