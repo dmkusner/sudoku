@@ -1,5 +1,6 @@
 using Sudoku.Core.Model;
 using Sudoku.Core.Solving;
+using Sudoku.Core.Techniques;
 
 namespace Sudoku.Core.Generation;
 
@@ -41,8 +42,10 @@ public static class PuzzleGenerator
         {
             int[] solution = GenerateSolution(rng);
             Board puzzle = Dig(solution, rng, Acceptable);
-            DifficultyRating rating = DifficultyRater.Rate(puzzle);
-            if (rating.SolvedLogically && rating.Difficulty == difficulty)
+            (DifficultyRating rating, IReadOnlyList<TechniqueResult> steps) = DifficultyRater.Analyze(puzzle);
+            if (rating.SolvedLogically &&
+                rating.Difficulty == difficulty &&
+                DifficultyRater.MeetsGenerationCalibration(difficulty, steps))
             {
                 return new GeneratedPuzzle(puzzle, Board.FromValues(solution), seed, difficulty, rating);
             }

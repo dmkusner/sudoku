@@ -27,10 +27,10 @@ public enum Difficulty
     /// <summary>Needs single-digit coloring (Simple Colors or Fishy Cycle).</summary>
     Coloring = 6,
 
-    /// <summary>Needs a chain (X-Chain, XY-Chain, or Alternating Inference Chain).</summary>
+    /// <summary>Needs at least two chain deductions, including one spanning six or more cells.</summary>
     Chains = 7,
 
-    /// <summary>Needs a forcing chain or forcing net.</summary>
+    /// <summary>Needs at least three advanced deductions spanning chain and forcing techniques.</summary>
     Forcing = 8,
 }
 

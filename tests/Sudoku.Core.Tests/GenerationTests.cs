@@ -279,6 +279,25 @@ public class PuzzleGeneratorTests
             {
                 Assert.Equal(PuzzleText.Format(solution), PuzzleText.Format(logical.Board));
             }
+
+            if (difficulty == Difficulty.Chains)
+            {
+                Assert.True(logical.Steps.Count(step => step.Technique.Tier == TechniqueTier.Chains) >= 2);
+                Assert.Contains(
+                    logical.Steps,
+                    step => step.Technique.Tier == TechniqueTier.Chains && step.HighlightCells.Count >= 6);
+            }
+            else if (difficulty == Difficulty.Forcing)
+            {
+                TechniqueResult[] advancedSteps =
+                [
+                    .. logical.Steps.Where(step => step.Technique.Tier >= TechniqueTier.Chains),
+                ];
+                Assert.True(advancedSteps.Length >= 3);
+                Assert.True(advancedSteps.Select(step => step.Technique.Id).Distinct().Count() >= 2);
+                Assert.Contains(advancedSteps, step => step.Technique.Tier == TechniqueTier.Chains);
+                Assert.Contains(advancedSteps, step => step.Technique.Tier == TechniqueTier.Forcing);
+            }
         }
     }
 

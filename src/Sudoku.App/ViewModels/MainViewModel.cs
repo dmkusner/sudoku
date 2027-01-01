@@ -160,8 +160,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             new(Difficulty.Fish, "Hard", "Needs a fish: X-Wing, Swordfish, Jellyfish, or finned or sashimi fish."),
             new(Difficulty.Wings, "Expert", "Needs an XY-Wing or XYZ-Wing."),
             new(Difficulty.Coloring, "Master", "Needs single-digit coloring: Simple Colors or Fishy Cycle."),
-            new(Difficulty.Chains, "Extreme", "Needs a chain: X-Chain, XY-Chain, or Alternating Inference Chain."),
-            new(Difficulty.Forcing, "Nightmare", "Needs a forcing chain or forcing net."),
+            new(Difficulty.Chains, "Extreme", "Needs at least two chain deductions, including one spanning six or more cells."),
+            new(Difficulty.Forcing, "Nightmare", "Needs at least three advanced deductions, including both chain and forcing techniques."),
         ];
         _selectedDifficulty = Difficulties[0];
 
@@ -721,7 +721,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (Session.FillValidPencilMarks())
         {
-            SetStatus("Filled in all valid pencil marks from the current grid. Undo restores your previous marks.", StatusKind.Info);
+            SetStatus("Filled in the candidates still available in the current grid. Permanent hint eliminations stay removed; undo restores your previous marks.", StatusKind.Info);
         }
         else
         {

@@ -1,10 +1,11 @@
 # Technique catalogue
 
 The catalogue is also the difficulty ladder: `LogicalSolver` always applies the
-lowest-ranked technique that applies, and a puzzle's difficulty is determined by
-the hardest technique it requires. `Rank` is authoritative for ordering; ranks are
-unique and spaced for future insertion. `Tier` groups techniques by family and maps
-directly to one of the nine calibrated difficulty levels.
+lowest-ranked technique that applies, and a puzzle's rating is determined by the
+hardest technique it requires. Generated Extreme and Nightmare puzzles also have
+additional minimum-complexity requirements. `Rank` is authoritative for ordering;
+ranks are unique and spaced for future insertion. `Tier` groups techniques by family
+and maps directly to one of the nine difficulty levels.
 
 ## Nine-level difficulty ladder
 
@@ -17,8 +18,8 @@ directly to one of the nine calibrated difficulty levels.
 | 4 | `Fish` | Hard | X-Wing, Swordfish, Jellyfish, Finned Fish, Sashimi Fish |
 | 5 | `Wings` | Expert | XY-Wing, XYZ-Wing |
 | 6 | `Coloring` | Master | Simple Colors, Fishy Cycle |
-| 7 | `Chains` | Extreme | X-Chain, XY-Chain, Alternating Inference Chain |
-| 8 | `Forcing` | Nightmare | Forcing Chain, Forcing Net |
+| 7 | `Chains` | Extreme | At least two chain deductions, one spanning six or more cells |
+| 8 | `Forcing` | Nightmare | At least three chain/forcing deductions across at least two techniques, including both families |
 
 ## Implemented
 
