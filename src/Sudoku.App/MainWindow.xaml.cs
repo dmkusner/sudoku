@@ -15,7 +15,7 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e) => Focus();
+    private void OnLoaded(object sender, RoutedEventArgs e) => BoardView.Focus();
 
     private void OnRevealClick(object sender, RoutedEventArgs e)
     {

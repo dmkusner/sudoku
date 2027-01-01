@@ -81,17 +81,22 @@ coloring work.
   the puzzle keeps a unique solution (checked with `ExactSolver`). For every
   difficulty band, a removal is also accepted only while the puzzle stays solvable
   with that band's techniques or simpler (`DifficultyRater.CatalogFor`). If the
-  finished puzzle does not rate at the requested band, the generator retries (up to
-  500 attempts, same RNG stream) and throws if it still cannot match. The result is
-  a `GeneratedPuzzle` holding the puzzle (clues marked as givens), the full
-  solution, the seed, and the rating.
+  finished puzzle does not rate at the requested band and meet the band-specific
+  complexity floor, the generator retries (up to 500 attempts, same RNG stream) and
+  throws if it still cannot match. Extreme requires at least two chain deductions,
+  one spanning six or more cells. Nightmare requires at least three chain/forcing
+  deductions across at least two techniques, including both families. The result is
+  a `GeneratedPuzzle` holding the puzzle (clues marked as givens), the full solution,
+  the seed, and the rating.
 - **Difficulty ladder** — nine calibrated levels in `Difficulty`, aligned with the
   nine `TechniqueTier` values: `SinglesOnly`, `LockedCandidates`, `Subsets`,
   `Uniqueness`, `Fish`, `Wings`, `Coloring`, `Chains`, `Forcing`.
   `DifficultyRater.BandOf` maps each tier to its level, and `Rate` runs the
   simplest-first solver with the full catalogue and reports the hardest technique
-  used, its level, and whether the puzzle was solved logically. Puzzles that the
-  full catalogue cannot finish rate at `Forcing` with `SolvedLogically = false`.
+  used, its level, and whether the puzzle was solved logically. Generation adds
+  complexity floors for the two top bands; the public rating remains the hardest
+  technique tier. Puzzles that the full catalogue cannot finish rate at `Forcing`
+  with `SolvedLogically = false`.
 - **Daily puzzles** — `DailySeed.ForDate(date, level)` hashes `"yyyy-MM-dd:level"`
   (FNV-1a 64 + SplitMix64 avalanche); `PuzzleGenerator.GenerateDaily(date,
   difficulty)` passes the date and `(int)difficulty` as the level. Offline,
@@ -141,17 +146,23 @@ coloring work.
   `HintResult` whose `Availability` says what happened: `Available` (with the
   `TechniqueResult` and its summary as the message), `NotInPlay` (manual entry),
   `InvalidGrid` (duplicate digits), `AlreadySolved`, `NoSolution` (consistent grid
-  with no completion, so an entry must be wrong), or `NoTechnique` (the catalogue
-  has run out on a puzzle beyond its techniques). Asking for a hint never runs `Check`, never
-  touches validation state, and never changes the board or undo history. The hint
-  stays on display while the selection or entry mode changes and is cleared by any
-  edit, undo/redo, `Check`, `Restart`, `StartGame`, `StartManualEntry`, `ApplyHint`,
+  with no completion, so an entry must be wrong), `NoTechnique` (the catalogue
+  has run out on a puzzle beyond its techniques), or `PencilMarksFilled`. Duplicate
+  digits and grids with no completion are reported before candidate hints are processed.
+  Placement hints are shown regardless of pencil marks. For an elimination hint, if any
+  empty cell has no pencil marks, all currently available candidates are filled across
+  the board as one undoable reset and `PencilMarksFilled` is returned. Otherwise,
+  eliminations targeting unmarked candidates are silently recorded and hint search
+  continues; an elimination is displayed only when its targets are currently marked.
+  The hint stays on display while the selection or entry mode changes and is cleared by
+  any edit, undo/redo, `Check`, `Restart`, `StartGame`, `StartManualEntry`, `ApplyHint`,
   or `ClearHint`.
 - **Candidates for hint searches** — derived from the placed digits, ignoring the
-  player's own pencil marks. Eliminations made by applied hints are kept in a small
-  per-cell ledger in the session (part of the undo snapshots, cleared by `Restart`,
-  a new game, and `RevealSolution`), so successive hints build on earlier deductions
-  instead of re-deriving them and repeating the same elimination.
+  player's own pencil marks, minus the permanent elimination ledger. Applied hint
+  removals and silently skipped removals are both kept in this per-cell ledger (saved
+  with game state and included in undo snapshots), so subsequent searches do not repeat
+  them. The **Fill valid pencil marks** action fills candidates derived from placed
+  digits minus that ledger, so it does not restore permanent hint eliminations.
 - **ApplyHint()** — applies the displayed step as one undoable move: placements are
   written as player entries (clearing that cell's marks and removing the digit from
   peers' marks, exactly like manual entry) and eliminations remove the matching
@@ -269,6 +280,22 @@ coloring work.
   `LastSaveError` without discarding in-memory progress. The app constructs the
   profile with the system clock; profile APIs accept a `TimeProvider` for
   deterministic tests.
+
+## Tutorials and accessibility (M8-M9)
+
+- **Tutorials (M8)** — `TutorialCatalog` provides a lesson per technique, and
+  `TutorialSession` owns the example board, step display/application, restart, and
+  completion state. `TutorialProgress` is stored with the local player data.
+- **Board accessibility (M9)** — the custom-drawn board is keyboard-focusable and
+  exposes a read-only UI Automation value for the selected cell. Screen readers can
+  hear its row, column, clue/player value, pencil marks, and conflicts as selection
+  or board state changes. Board navigation uses the existing arrow and digit keys.
+  Interactive controls have visible keyboard-focus cues and color swatches have
+  accessible names.
+- **Windows distribution (M9)** — `tools/build-installer.ps1` publishes a
+  self-contained `win-x64` WPF app and invokes the Inno Setup 6 script in
+  `installer/Sudoku.iss`. The installer is per-user, creates Start Menu and optional
+  desktop shortcuts, and leaves local player data untouched on uninstall.
 
 ## Environment notes
 

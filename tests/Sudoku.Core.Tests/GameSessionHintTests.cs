@@ -8,6 +8,32 @@ namespace Sudoku.Core.Tests;
 
 public class GameSessionHintTests
 {
+    private static Board BoardFromSession(GameSession session)
+    {
+        Board board = Board.Empty();
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            int value = session.ValueAt(cell);
+            if (value != 0)
+            {
+                board.PlaceDigit(cell, value);
+            }
+        }
+
+        return board;
+    }
+
+    private static HintResult RequestStep(GameSession session)
+    {
+        HintResult hint = session.RequestHint();
+        if (hint.Availability == HintAvailability.PencilMarksFilled)
+        {
+            hint = session.RequestHint();
+        }
+
+        return hint;
+    }
+
     [Fact]
     public void RequestHint_finds_the_simplest_step_without_touching_the_board_or_history()
     {
@@ -48,6 +74,181 @@ public class GameSessionHintTests
         Assert.Equal(expected.Summary, hint.Step.Summary);
         Assert.Equal(expected.Summary, hint.Message);
         Assert.Equal(expected.Placements, hint.Step.Placements);
+    }
+
+    [Fact]
+    public void RequestHint_fills_missing_candidates_before_showing_an_elimination_and_reset_is_undoable()
+    {
+        Board puzzle = PuzzleText.Parse(TestPuzzles.LockedCandidatesSample);
+        LogicalSolveResult trace = new LogicalSolver().Solve(puzzle);
+        int eliminationIndex = Array.FindIndex(trace.Steps.ToArray(), step => step.Eliminations.Count > 0);
+        Assert.True(eliminationIndex > 0);
+
+        var session = new GameSession();
+        session.StartGame(puzzle);
+        for (int i = 0; i < eliminationIndex; i++)
+        {
+            Assert.Equal(trace.Steps[i].Summary, session.RequestHint().Step!.Summary);
+            Assert.True(session.ApplyHint());
+        }
+
+        HintResult filled = session.RequestHint();
+        Assert.Equal(HintAvailability.PencilMarksFilled, filled.Availability);
+        Assert.Null(filled.Step);
+        Assert.Null(session.CurrentHint);
+        Assert.True(session.CanUndo);
+        Assert.Contains("Ask for a hint again", filled.Message, StringComparison.Ordinal);
+
+        Board board = BoardFromSession(session);
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            Assert.Equal(board.CandidatesAt(cell), session.MarksAt(cell));
+        }
+
+        HintResult elimination = session.RequestHint();
+        Assert.Equal(HintAvailability.Available, elimination.Availability);
+        Assert.Equal(trace.Steps[eliminationIndex].Summary, elimination.Step!.Summary);
+
+        Assert.True(session.Undo());
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            Assert.Equal(CandidateSet.None, session.MarksAt(cell));
+        }
+
+        Assert.True(session.Redo());
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            Assert.Equal(board.CandidatesAt(cell), session.MarksAt(cell));
+        }
+
+        Assert.Equal(trace.Steps[eliminationIndex].Summary, session.RequestHint().Step!.Summary);
+    }
+
+    [Fact]
+    public void RequestHint_silently_skips_unmarked_eliminations_and_keeps_them_permanent()
+    {
+        Board puzzle = PuzzleText.Parse(TestPuzzles.LockedCandidatesSample);
+        LogicalSolveResult trace = new LogicalSolver().Solve(puzzle);
+        int eliminationIndex = Array.FindIndex(trace.Steps.ToArray(), step => step.Eliminations.Count > 0);
+        Assert.InRange(eliminationIndex, 0, trace.Steps.Count - 2);
+        TechniqueResult skippedStep = trace.Steps[eliminationIndex];
+
+        var session = new GameSession();
+        session.StartGame(puzzle);
+        Assert.True(session.FillValidPencilMarks());
+        for (int i = 0; i < eliminationIndex; i++)
+        {
+            HintResult hint = session.RequestHint();
+            Assert.Equal(HintAvailability.Available, hint.Availability);
+            Assert.Equal(trace.Steps[i].Summary, hint.Step!.Summary);
+            Assert.True(session.ApplyHint());
+        }
+
+        Assert.True(session.ToggleMode());
+        foreach (Elimination elimination in skippedStep.Eliminations)
+        {
+            Assert.True(session.MarksAt(elimination.CellIndex).Contains(elimination.Digit));
+            session.SelectCell(elimination.CellIndex);
+            Assert.True(session.EnterDigit(elimination.Digit));
+        }
+
+        Assert.True(session.ToggleMode());
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            if (session.IsEmpty(cell))
+            {
+                Assert.NotEqual(CandidateSet.None, session.MarksAt(cell));
+            }
+        }
+
+        HintResult next = session.RequestHint();
+        Assert.Equal(HintAvailability.Available, next.Availability);
+        Assert.Equal(trace.Steps[eliminationIndex + 1].Summary, next.Step!.Summary);
+        GameState state = session.ExportState();
+        foreach (Elimination elimination in skippedStep.Eliminations)
+        {
+            Assert.False(session.MarksAt(elimination.CellIndex).Contains(elimination.Digit));
+            Assert.True((state.Eliminations[elimination.CellIndex]
+                & CandidateSet.OfDigit(elimination.Digit).Mask) != 0);
+        }
+
+        Assert.False(session.FillValidPencilMarks());
+        Assert.Equal(trace.Steps[eliminationIndex + 1].Summary, session.RequestHint().Step!.Summary);
+
+        var restored = new GameSession();
+        restored.LoadSavedGame(session.CreateSavedGame("skipped-eliminations", DateTimeOffset.UtcNow));
+        Assert.Equal(trace.Steps[eliminationIndex + 1].Summary, restored.RequestHint().Step!.Summary);
+    }
+
+    [Fact]
+    public void RequestHint_never_shows_eliminations_for_candidates_absent_from_the_board()
+    {
+        Board puzzle = PuzzleText.Parse(TestPuzzles.LockedCandidatesSample);
+        LogicalSolveResult trace = new LogicalSolver().Solve(puzzle);
+        int eliminationIndex = Array.FindIndex(trace.Steps.ToArray(), step => step.Eliminations.Count > 1);
+        Assert.InRange(eliminationIndex, 0, trace.Steps.Count - 1);
+        TechniqueResult stepToPartiallySkip = trace.Steps[eliminationIndex];
+        Elimination visible = stepToPartiallySkip.Eliminations[^1];
+
+        var session = new GameSession();
+        session.StartGame(puzzle);
+        Assert.True(session.FillValidPencilMarks());
+        for (int i = 0; i < eliminationIndex; i++)
+        {
+            Assert.Equal(trace.Steps[i].Summary, session.RequestHint().Step!.Summary);
+            Assert.True(session.ApplyHint());
+        }
+
+        Assert.True(session.ToggleMode());
+        foreach (Elimination elimination in stepToPartiallySkip.Eliminations)
+        {
+            if (elimination != visible)
+            {
+                session.SelectCell(elimination.CellIndex);
+                Assert.True(session.EnterDigit(elimination.Digit));
+            }
+        }
+
+        Assert.True(session.ToggleMode());
+        HintResult hint = session.RequestHint();
+
+        Assert.Equal(HintAvailability.Available, hint.Availability);
+        foreach (Elimination elimination in hint.Step!.Eliminations)
+        {
+            Assert.True(session.MarksAt(elimination.CellIndex).Contains(elimination.Digit));
+        }
+    }
+
+    [Fact]
+    public void FillValidPencilMarks_preserves_permanent_hint_eliminations()
+    {
+        Board puzzle = PuzzleText.Parse(TestPuzzles.LockedCandidatesSample);
+        LogicalSolveResult trace = new LogicalSolver().Solve(puzzle);
+        int eliminationIndex = Array.FindIndex(trace.Steps.ToArray(), step => step.Eliminations.Count > 0);
+        Assert.InRange(eliminationIndex, 0, trace.Steps.Count - 2);
+
+        var session = new GameSession();
+        session.StartGame(puzzle);
+        Assert.True(session.FillValidPencilMarks());
+
+        for (int i = 0; i <= eliminationIndex; i++)
+        {
+            Assert.Equal(trace.Steps[i].Summary, session.RequestHint().Step!.Summary);
+            Assert.True(session.ApplyHint());
+        }
+
+        Elimination eliminated = trace.Steps[eliminationIndex].Eliminations[0];
+        Assert.False(session.MarksAt(eliminated.CellIndex).Contains(eliminated.Digit));
+        Assert.False(session.FillValidPencilMarks());
+        Assert.False(session.MarksAt(eliminated.CellIndex).Contains(eliminated.Digit));
+        Assert.Equal(trace.Steps[eliminationIndex + 1].Summary, session.RequestHint().Step!.Summary);
+
+        Assert.True(session.Undo());
+        Assert.True(session.MarksAt(eliminated.CellIndex).Contains(eliminated.Digit));
+        Assert.Equal(trace.Steps[eliminationIndex].Summary, session.RequestHint().Step!.Summary);
+        Assert.True(session.Redo());
+        Assert.False(session.MarksAt(eliminated.CellIndex).Contains(eliminated.Digit));
+        Assert.Equal(trace.Steps[eliminationIndex + 1].Summary, session.RequestHint().Step!.Summary);
     }
 
     [Fact]
@@ -374,7 +575,7 @@ public class GameSessionHintTests
         session.StartGame(puzzle);
         foreach (TechniqueResult expected in trace.Steps)
         {
-            HintResult hint = session.RequestHint();
+            HintResult hint = RequestStep(session);
             Assert.Equal(HintAvailability.Available, hint.Availability);
             Assert.Equal(expected.Summary, hint.Step!.Summary);
             Assert.True(session.ApplyHint());
@@ -412,11 +613,11 @@ public class GameSessionHintTests
         session.StartGame(puzzle);
         for (int i = 0; i <= eliminationIndex; i++)
         {
-            Assert.Equal(trace.Steps[i].Summary, session.RequestHint().Step!.Summary);
+            Assert.Equal(trace.Steps[i].Summary, RequestStep(session).Step!.Summary);
             Assert.True(session.ApplyHint());
         }
 
-        HintResult afterDeduction = session.RequestHint();
+        HintResult afterDeduction = RequestStep(session);
         Assert.Equal(trace.Steps[eliminationIndex + 1].Summary, afterDeduction.Step!.Summary);
 
         Assert.True(session.Restart());
@@ -426,7 +627,7 @@ public class GameSessionHintTests
 
         Assert.True(session.Undo());
         Assert.Null(session.CurrentHint);
-        HintResult afterUndo = session.RequestHint();
+        HintResult afterUndo = RequestStep(session);
         Assert.Equal(trace.Steps[eliminationIndex + 1].Summary, afterUndo.Step!.Summary);
     }
 

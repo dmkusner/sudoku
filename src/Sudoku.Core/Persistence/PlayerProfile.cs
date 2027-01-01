@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Sudoku.Core.Play;
+using Sudoku.Core.Learning;
 
 namespace Sudoku.Core.Persistence;
 
@@ -24,6 +25,8 @@ public sealed class PlayerProfile
         _data = store.Load();
         _data.SavedGames ??= [];
         _data.Statistics ??= new PlayerStatistics();
+        _data.TutorialProgress ??= new TutorialProgress();
+        _data.TutorialProgress.Normalize();
         _data.Statistics.Normalize();
         _data.Statistics.RefreshStreaks(Today);
     }
@@ -33,6 +36,19 @@ public sealed class PlayerProfile
     public PlayerStore Store => _store;
 
     public PlayerStatistics Statistics => _data.Statistics;
+
+    public TutorialProgress TutorialProgress => _data.TutorialProgress;
+
+    public bool CompleteTutorialLesson(string lessonId)
+    {
+        bool completed = _data.TutorialProgress.Complete(lessonId);
+        if (completed)
+        {
+            Persist();
+        }
+
+        return completed;
+    }
 
     public DateTimeOffset UtcNow => _timeProvider.GetUtcNow();
 

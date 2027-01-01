@@ -87,7 +87,8 @@
                                        Foreground="#FF312E81"
                                        TextWrapping="Wrap"
                                        LineHeight="17"
-                                       Margin="0,4,0,0"/>
+                                       Margin="0,4,0,0"
+                                       AutomationProperties.LiveSetting="Polite"/>
                             <Button Content="Apply step"
                                     Command="{Binding ApplyHintCommand}"
                                     Style="{StaticResource AccentButton}"
@@ -101,7 +102,8 @@
                                    TextWrapping="Wrap"
                                    FontSize="13"
                                    LineHeight="19"
-                                   Visibility="{Binding IsStatusVisible, Converter={StaticResource BoolToVisibility}}">
+                                   Visibility="{Binding IsStatusVisible, Converter={StaticResource BoolToVisibility}}"
+                                   AutomationProperties.LiveSetting="Polite">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="#FF1E40AF"/>
@@ -191,6 +193,12 @@
                                        Foreground="{StaticResource TextSecondaryBrush}"
                                        TextWrapping="Wrap"
                                        Margin="2,4,0,4"/>
+                            <Button Content="Fill valid pencil marks"
+                                    Command="{Binding FillPencilMarksCommand}"
+                                    Style="{StaticResource BaseButton}"
+                                    HorizontalAlignment="Stretch"
+                                    Margin="0,0,0,6"
+                                    ToolTip="Fill candidates allowed by the current grid, keeping permanent hint eliminations. Undo restores the previous marks."/>
 
                             <UniformGrid Columns="3">
                                 <Button Content="1" Command="{Binding DigitCommand}" CommandParameter="1" Style="{StaticResource PadButton}"/>
@@ -299,6 +307,7 @@
                                         <ToggleButton Style="{StaticResource SwatchToggle}"
                                                       Background="{Binding Brush}"
                                                       ToolTip="{Binding Name}"
+                                                      AutomationProperties.Name="{Binding Name}"
                                                       IsChecked="{Binding IsSelected, Mode=OneWay}"
                                                       Command="{Binding DataContext.SelectColorCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                       CommandParameter="{Binding ColorIndex}"/>
@@ -321,6 +330,7 @@
                                                       Width="46"
                                                       Background="{Binding PreviewBrush}"
                                                       ToolTip="{Binding Name}"
+                                                      AutomationProperties.Name="{Binding Name}"
                                                       IsChecked="{Binding IsSelected, Mode=OneWay}"
                                                       Command="{Binding DataContext.SelectAlternatingCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                       CommandParameter="{Binding PairIndex}"/>
@@ -357,6 +367,83 @@
                                   Focusable="False"
                                   Visibility="{Binding IsPuzzlesTabActive, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="LEARN" Style="{StaticResource SectionHeader}"/>
+                            <Border Background="#FFF8FAFC"
+                                    BorderBrush="{StaticResource BorderBrushSoft}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="8"
+                                    Margin="0,0,0,6">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding ActiveTutorialLesson.Title}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding ActiveTutorialLesson.Introduction}"
+                                               FontSize="12"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0"/>
+                                    <TextBlock Text="{Binding ActiveTutorialLesson.HowItWorks}"
+                                               FontSize="12"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0"/>
+                                    <TextBlock Text="{Binding TutorialStatus}"
+                                               FontSize="12"
+                                               Foreground="#FF4338CA"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0"
+                                               AutomationProperties.LiveSetting="Polite"/>
+                                    <Grid Margin="0,6,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="6"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="6"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Content="Show step" Command="{Binding ShowStepCommand}" Style="{StaticResource BaseButton}" Padding="5,6" FontSize="11.5"/>
+                                        <Button Grid.Column="2" Content="Apply step" Command="{Binding ApplyTutorialStepCommand}" Style="{StaticResource AccentButton}" Padding="5,6" FontSize="11.5"/>
+                                        <Button Grid.Column="4" Content="Restart" Command="{Binding RestartTutorialCommand}" Style="{StaticResource BaseButton}" Padding="5,6" FontSize="11.5"/>
+                                    </Grid>
+                                    <Button Content="Mark lesson complete"
+                                            Command="{Binding CompleteTutorialCommand}"
+                                            Style="{StaticResource BaseButton}"
+                                            HorizontalAlignment="Left"
+                                            Padding="8,5"
+                                            Margin="0,6,0,0"
+                                            FontSize="11.5"/>
+                                </StackPanel>
+                            </Border>
+                            <ItemsControl ItemsSource="{Binding TutorialLessons}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Command="{Binding DataContext.SelectTutorialCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource BaseButton}"
+                                                Padding="5,5"
+                                                Margin="2"
+                                                FontSize="11">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Lesson.Title}" TextWrapping="Wrap" TextAlignment="Center"/>
+                                                <TextBlock Text="Completed" FontSize="9" HorizontalAlignment="Center"
+                                                           Visibility="{Binding Completed, Converter={StaticResource BoolToVisibility}}"
+                                                           Foreground="#FF047857"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
+
                             <TextBlock Text="NEW GAME" Style="{StaticResource SectionHeader}"/>
                             <ListBox x:Name="DifficultyList"
                                      ItemsSource="{Binding Difficulties}"

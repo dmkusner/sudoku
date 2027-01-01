@@ -501,10 +501,10 @@ public sealed class GameSession
 
     /// <summary>
     /// Finds the simplest next step and puts it on display (<see cref="CurrentHint"/>).
-    /// Candidates for the search are derived from the placed digits minus the
-    /// eliminations of hints already applied; the player's own pencil marks are not
-    /// consulted. When no step is available nothing is put on display and the returned
-    /// result explains why.
+    /// Candidate-elimination steps are shown only when all their targets are currently
+    /// marked. Missing eliminations are recorded and skipped; if an empty cell has no
+    /// marks, valid candidates are filled first. Placement steps are shown regardless
+    /// of pencil marks. When no step is available, the returned result explains why.
     /// </summary>
     public HintResult RequestHint()
     {
@@ -542,18 +542,79 @@ public sealed class GameSession
                 "No valid solution can be reached from this grid, so some entries must be wrong. Undo recent entries or use Check for mistakes.");
         }
 
-        TechniqueResult? step = HintSolver.FindNextStep(BuildHintBoard());
-        if (step is null)
+        CurrentHint = null;
+        while (true)
         {
-            CurrentHint = null;
-            return new HintResult(
-                HintAvailability.NoTechnique,
-                null,
-                "No technique in the current hint catalogue applies here. This position needs a more advanced technique than the app knows yet.");
+            TechniqueResult? step = HintSolver.FindNextStep(BuildHintBoard());
+            if (step is null)
+            {
+                return new HintResult(
+                    HintAvailability.NoTechnique,
+                    null,
+                    "No technique in the current hint catalogue applies here. This position needs a more advanced technique than the app knows yet.");
+            }
+
+            if (step.Placements.Count > 0 || step.Eliminations.Count == 0)
+            {
+                CurrentHint = new HintResult(HintAvailability.Available, step, step.Summary);
+                return CurrentHint;
+            }
+
+            if (HasEmptyCellWithoutMarks())
+            {
+                FillValidPencilMarks();
+                return new HintResult(
+                    HintAvailability.PencilMarksFilled,
+                    null,
+                    "Filled in missing valid pencil marks across the puzzle. Ask for a hint again.");
+            }
+
+            Elimination[] missing = step.Eliminations
+                .Where(elimination =>
+                    !new CandidateSet(_marks[elimination.CellIndex]).Contains(elimination.Digit))
+                .ToArray();
+            if (missing.Length == 0)
+            {
+                CurrentHint = new HintResult(HintAvailability.Available, step, step.Summary);
+                return CurrentHint;
+            }
+
+            foreach (Elimination elimination in missing)
+            {
+                _eliminations[elimination.CellIndex] |= CandidateSet.OfDigit(elimination.Digit).Mask;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Replaces pencil marks with every candidate allowed by the placed digits and
+    /// permanent hint deductions. The change is a single undoable move.
+    /// </summary>
+    public bool FillValidPencilMarks()
+    {
+        if (Phase != GamePhase.Playing)
+        {
+            return false;
         }
 
-        CurrentHint = new HintResult(HintAvailability.Available, step, step.Summary);
-        return CurrentHint;
+        Board board = BuildHintBoard();
+        var marks = new ushort[Board.CellCount];
+        bool changed = false;
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            marks[cell] = board.CandidatesAt(cell).Mask;
+            changed |= _marks[cell] != marks[cell];
+        }
+
+        if (!changed)
+        {
+            return false;
+        }
+
+        PushUndo();
+        Array.Copy(marks, _marks, Board.CellCount);
+        ClearTransientState();
+        return true;
     }
 
     /// <summary>Removes the hint on display, if any. Does not touch the board or history.</summary>
@@ -860,6 +921,19 @@ public sealed class GameSession
         }
 
         return null;
+    }
+
+    private bool HasEmptyCellWithoutMarks()
+    {
+        for (int cell = 0; cell < Board.CellCount; cell++)
+        {
+            if (_values[cell] == 0 && _marks[cell] == 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private Snapshot Capture() => new(

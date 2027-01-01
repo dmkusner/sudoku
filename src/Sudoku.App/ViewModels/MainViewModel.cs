@@ -8,6 +8,8 @@ using Sudoku.Core.Model;
 using Sudoku.Core.Persistence;
 using Sudoku.Core.Play;
 using Sudoku.Core.Validation;
+using Sudoku.Core.Learning;
+using Sudoku.Core.Techniques;
 
 namespace Sudoku.App.ViewModels;
 
@@ -33,6 +35,9 @@ public sealed record SavedGameOption(SavedGame Game, string Title, string Detail
 
 /// <summary>One per-difficulty solved count in the statistics panel.</summary>
 public sealed record DifficultyStatOption(string Name, int Count);
+
+/// <summary>One selectable tutorial lesson in the learning panel.</summary>
+public sealed record TutorialLessonOption(TutorialLesson Lesson, bool Completed);
 
 /// <summary>What clicking the board does while a coloring tool is active.</summary>
 public enum ColoringTool
@@ -131,6 +136,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private int _alternatingSide;
     private IReadOnlyList<DailyArchiveOption> _dailyArchive = [];
     private IReadOnlyList<SavedGameOption> _savedGames = [];
+    private IReadOnlyList<TutorialLessonOption> _tutorialLessons = [];
+    private TutorialSession _tutorialSession;
     private bool _solveRecorded;
     private bool _isPuzzlesTabActive;
 
@@ -142,6 +149,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public MainViewModel(PlayerProfile profile)
     {
         _profile = profile ?? throw new ArgumentNullException(nameof(profile));
+        _tutorialSession = new TutorialSession(TutorialCatalog.Default.Lessons[0]);
 
         Difficulties =
         [
@@ -152,8 +160,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             new(Difficulty.Fish, "Hard", "Needs a fish: X-Wing, Swordfish, Jellyfish, or finned or sashimi fish."),
             new(Difficulty.Wings, "Expert", "Needs an XY-Wing or XYZ-Wing."),
             new(Difficulty.Coloring, "Master", "Needs single-digit coloring: Simple Colors or Fishy Cycle."),
-            new(Difficulty.Chains, "Extreme", "Needs a chain: X-Chain, XY-Chain, or Alternating Inference Chain."),
-            new(Difficulty.Forcing, "Nightmare", "Needs a forcing chain or forcing net."),
+            new(Difficulty.Chains, "Extreme", "Needs at least two chain deductions, including one spanning six or more cells."),
+            new(Difficulty.Forcing, "Nightmare", "Needs at least three advanced deductions, including both chain and forcing techniques."),
         ];
         _selectedDifficulty = Difficulties[0];
 
@@ -189,6 +197,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         RedoCommand = new RelayCommand(Redo, () => Session.CanRedo);
         TogglePencilCommand = new RelayCommand(TogglePencil, () => CanUsePencilMode);
         EraseCommand = new RelayCommand(Erase);
+        FillPencilMarksCommand = new RelayCommand(FillPencilMarks, () => !IsEnteringPuzzle);
         RestartCommand = new RelayCommand(Restart, () => CanClearEntries);
         HintCommand = new RelayCommand(RequestHint, () => !IsEnteringPuzzle);
         ApplyHintCommand = new RelayCommand(ApplyHint, () => HasActiveHint);
@@ -204,6 +213,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         // Side-panel tabs:
         ShowPlayTabCommand = new RelayCommand(ShowPlayTab);
         ShowPuzzlesTabCommand = new RelayCommand(ShowPuzzlesTab);
+        ShowStepCommand = new RelayCommand(ShowTutorialStep);
+        ApplyTutorialStepCommand = new RelayCommand(ApplyTutorialStep, () => CurrentTutorialStep is not null);
+        CompleteTutorialCommand = new RelayCommand(CompleteTutorial);
+        RestartTutorialCommand = new RelayCommand(RestartTutorial);
+        SelectTutorialCommand = new RelayCommand(SelectTutorial);
 
         // Coloring commands:
         ToggleCellColoringCommand = new RelayCommand(ToggleCellColoring, () => !IsEnteringPuzzle);
@@ -233,6 +247,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         RebuildDailyArchive();
         RebuildSavedGames();
+        RebuildTutorialLessons();
         NewGame();
     }
 
@@ -342,6 +357,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public bool HasNoSavedGames => _savedGames.Count == 0;
 
+    public IReadOnlyList<TutorialLessonOption> TutorialLessons => _tutorialLessons;
+
+    public TutorialLesson ActiveTutorialLesson => _tutorialSession.Lesson;
+
+    public string TutorialStatus => _tutorialSession.Status;
+
+    public bool IsTutorialCompleted => _tutorialSession.IsCompleted;
+
+    public TechniqueResult? CurrentTutorialStep => _tutorialSession.CurrentStep;
+
     public string GamesStatText =>
         $"Games solved: {_profile.Statistics.GamesSolved} (started {_profile.Statistics.GamesStarted})";
 
@@ -402,6 +427,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public RelayCommand EraseCommand { get; }
 
+    public RelayCommand FillPencilMarksCommand { get; }
+
     public RelayCommand RestartCommand { get; }
 
     public RelayCommand DigitCommand { get; }
@@ -438,6 +465,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public RelayCommand SelectAlternatingCommand { get; }
 
     public RelayCommand ClearColorsCommand { get; }
+
+    public RelayCommand ShowStepCommand { get; }
+
+    public RelayCommand ApplyTutorialStepCommand { get; }
+
+    public RelayCommand CompleteTutorialCommand { get; }
+
+    public RelayCommand RestartTutorialCommand { get; }
+
+    public RelayCommand SelectTutorialCommand { get; }
 
     /// <summary>Runs a command if it can currently execute (used by keyboard shortcuts).</summary>
     public void Execute(RelayCommand command)
@@ -675,6 +712,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 _ => StatusKind.Info,
             };
             SetStatus(result.Message, tone);
+        }
+
+        Refresh();
+    }
+
+    private void FillPencilMarks()
+    {
+        if (Session.FillValidPencilMarks())
+        {
+            SetStatus("Filled in the candidates still available in the current grid. Permanent hint eliminations stay removed; undo restores your previous marks.", StatusKind.Info);
+        }
+        else
+        {
+            SetStatus("Pencil marks already match the candidates allowed by the current grid.", StatusKind.Info);
         }
 
         Refresh();
@@ -998,6 +1049,63 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         return message;
+    }
+
+    private void SelectTutorial(object? parameter)
+    {
+        if (parameter is TutorialLessonOption option)
+        {
+            _tutorialSession = new TutorialSession(option.Lesson);
+            _session.LoadState(_tutorialSession.Game.ExportState(), GameMetadata.Manual);
+            Refresh();
+        }
+    }
+
+    private void ShowTutorialStep()
+    {
+        _tutorialSession.ShowStep();
+        _session.LoadState(_tutorialSession.Game.ExportState(), GameMetadata.Manual);
+        Refresh();
+    }
+
+    private void ApplyTutorialStep()
+    {
+        if (_tutorialSession.ApplyStep())
+        {
+            _session.LoadState(_tutorialSession.Game.ExportState(), GameMetadata.Manual);
+            Refresh();
+        }
+    }
+
+    private void CompleteTutorial()
+    {
+        if (_tutorialSession.Complete())
+        {
+            _profile.CompleteTutorialLesson(_tutorialSession.Lesson.Id);
+            RebuildTutorialLessons();
+            Refresh();
+        }
+    }
+
+    private void RestartTutorial()
+    {
+        _tutorialSession.Restart();
+        _session.LoadState(_tutorialSession.Game.ExportState(), GameMetadata.Manual);
+        Refresh();
+    }
+
+    private void RebuildTutorialLessons()
+    {
+        var items = new List<TutorialLessonOption>();
+        foreach (TutorialLesson lesson in TutorialCatalog.Default.Lessons)
+        {
+            items.Add(new TutorialLessonOption(
+                lesson,
+                _profile.TutorialProgress.IsCompleted(lesson.Id)));
+        }
+
+        _tutorialLessons = items;
+        OnPropertyChanged(nameof(TutorialLessons));
     }
 
     private void RebuildDailyArchive()

@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -46,6 +48,7 @@ public sealed class SudokuBoardView : FrameworkElement
     private static readonly Pen ThinGridPen = FrozenPen(ThinGridBrush, 1);
     private static readonly Pen ThickGridPen = FrozenPen(ThickGridBrush, 3);
     private static readonly Pen SelectionPen = FrozenPen(SelectionBrush, 2.5);
+    private static readonly Pen FocusedSelectionPen = CreateFocusedSelectionPen();
     private static readonly Pen ConflictOutlinePen = FrozenPen(ConflictOutlineBrush, 2);
     private static readonly Pen HintFocusOutlinePen = FrozenPen(HintFocusOutlineBrush, 2);
     private static readonly Pen HintStrikePen = FrozenPen(HintStrikeBrush, 1.8);
@@ -94,9 +97,12 @@ public sealed class SudokuBoardView : FrameworkElement
 
     public SudokuBoardView()
     {
-        Focusable = false;
+        Focusable = true;
         SnapsToDevicePixels = true;
         UseLayoutRounding = true;
+        AutomationProperties.SetName(this, "Sudoku board");
+        AutomationProperties.SetHelpText(this, "Use arrow keys to move between cells. Press 1 through 9 to enter a digit, P to toggle pencil marks, Delete to erase, and H for a hint.");
+        AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Polite);
     }
 
     public MainViewModel? ViewModel
@@ -104,6 +110,8 @@ public sealed class SudokuBoardView : FrameworkElement
         get => (MainViewModel?)GetValue(ViewModelProperty);
         set => SetValue(ViewModelProperty, value);
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new SudokuBoardViewAutomationPeer(this);
 
     protected override void OnRender(DrawingContext drawingContext)
     {
@@ -136,7 +144,10 @@ public sealed class SudokuBoardView : FrameworkElement
                 fill = PeerBackground;
             }
 
-            if (selectedValue != 0 && cell != selected && session.ValueAt(cell) == selectedValue)
+            if (selectedValue != 0 &&
+                cell != selected &&
+                (session.ValueAt(cell) == selectedValue ||
+                 (session.ValueAt(cell) == 0 && session.MarksAt(cell).Contains(selectedValue))))
             {
                 fill = SameDigitBackground;
             }
@@ -326,7 +337,12 @@ public sealed class SudokuBoardView : FrameworkElement
 
         Rect selectedArea = metrics.CellRect(selected);
         Rect selectedOutline = new(selectedArea.X + 1.5, selectedArea.Y + 1.5, selectedArea.Width - 3, selectedArea.Height - 3);
-        drawingContext.DrawRoundedRectangle(null, SelectionPen, selectedOutline, 3, 3);
+        drawingContext.DrawRoundedRectangle(
+            null,
+            IsKeyboardFocused ? FocusedSelectionPen : SelectionPen,
+            selectedOutline,
+            3,
+            3);
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -339,6 +355,8 @@ public sealed class SudokuBoardView : FrameworkElement
             return;
         }
 
+        Focus();
+        Keyboard.Focus(this);
         viewModel.SelectCell(cell);
         if (viewModel.IsCellColoringActive)
         {
@@ -400,7 +418,39 @@ public sealed class SudokuBoardView : FrameworkElement
         view.InvalidateVisual();
     }
 
-    private void OnBoardChanged(object? sender, EventArgs e) => InvalidateVisual();
+    internal string AccessibleSelectionValue
+    {
+        get
+        {
+            if (ViewModel is not { } viewModel)
+            {
+                return "No puzzle is loaded.";
+            }
+
+            GameSession session = viewModel.Session;
+            int cell = session.SelectedCell;
+            int row = Board.RowOf(cell) + 1;
+            int column = Board.ColOf(cell) + 1;
+            int value = session.ValueAt(cell);
+            string cellValue = value == 0
+                ? "empty"
+                : $"{(session.IsGiven(cell) ? "clue" : "entry")} {value}";
+            string marks = string.Join(", ",
+                Enumerable.Range(1, Board.Size).Where(digit => session.MarksAt(cell).Contains(digit)));
+            string pencilMarks = marks.Length == 0 ? string.Empty : $" Pencil marks: {marks}.";
+            string conflict = session.ConflictCells.Contains(cell) ? " Conflict detected." : string.Empty;
+            return $"Row {row}, column {column}, {cellValue}.{pencilMarks}{conflict}";
+        }
+    }
+
+    private void OnBoardChanged(object? sender, EventArgs e)
+    {
+        InvalidateVisual();
+        if (UIElementAutomationPeer.FromElement(this) is SudokuBoardViewAutomationPeer peer)
+        {
+            peer.NotifyBoardChanged();
+        }
+    }
 
     private bool TryGetCandidate(Point point, int cell, out int digit)
     {
@@ -476,6 +526,16 @@ public sealed class SudokuBoardView : FrameworkElement
     private static Pen FrozenPen(Brush brush, double thickness)
     {
         var pen = new Pen(brush, thickness);
+        pen.Freeze();
+        return pen;
+    }
+
+    private static Pen CreateFocusedSelectionPen()
+    {
+        var pen = new Pen(SelectionBrush, 3)
+        {
+            DashStyle = DashStyles.Dash,
+        };
         pen.Freeze();
         return pen;
     }
