@@ -28,9 +28,9 @@ coloring chains and traps as scratch work alongside hints. Daily puzzles at ever
 level use date-derived seeds and include a 14-day archive, with saved games,
 per-level statistics, and current/longest daily streaks persisted locally as JSON.
 The learning panel contains a lesson for each technique, with step display, apply,
-restart, and locally saved completion progress. M9 is in progress: keyboard and
+restart, and locally saved completion progress. M9 is complete: keyboard and
 screen-reader support for the board, visible keyboard focus, and Windows installer
-packaging.
+packaging are included.
 
 ## Layout
 

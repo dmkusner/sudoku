@@ -62,7 +62,7 @@ Reference material:
 | **M6** *(done)* | Full technique catalogue through fish, wings, chains, forcing nets; 9-level calibration |
 | **M7** *(done)* | Daily puzzles, archive, saved games, statistics/streaks |
 | **M8** *(done)* | Tutorials / learning mode for every implemented technique |
-| **M9** *(in progress)* | Accessibility and polish; self-contained Windows publish and Inno Setup installer |
+| **M9** *(done)* | Accessibility and polish; self-contained Windows publish and Inno Setup installer |
 
 ## Original brief (verbatim requirements)
 
