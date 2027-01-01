@@ -10,9 +10,9 @@ See [docs/product.md](docs/product.md) for the vision and roadmap,
 
 ## Status
 
-Milestones **M1–M7 — logic core, generation, playable WPF shell, hint UI, coloring
-tools, the full technique catalogue, daily puzzles, and local persistence**: puzzle
-parsing, consistency checking, exact solver, simplest-first logical solver,
+Milestones **M1–M8 — logic core, generation, playable WPF shell, hint UI, coloring
+tools, the full technique catalogue, daily puzzles, local persistence, and learning
+mode**: puzzle parsing, consistency checking, exact solver, simplest-first logical solver,
 techniques through Naked/Hidden Singles, Locked Candidates, subsets, Unique
 Rectangles 1–4, BUG+1, basic and finned/sashimi fish, XY/XYZ-Wings, Simple Colors,
 Fishy Cycle, X-Chain, XY-Chain, Alternating Inference Chain, Forcing Chain, and
@@ -27,8 +27,10 @@ alternating two-color pairs for both cells and individual candidates, supporting
 coloring chains and traps as scratch work alongside hints. Daily puzzles at every
 level use date-derived seeds and include a 14-day archive, with saved games,
 per-level statistics, and current/longest daily streaks persisted locally as JSON.
-
-Tutorials and polish arrive in later milestones.
+The learning panel contains a lesson for each technique, with step display, apply,
+restart, and locally saved completion progress. M9 is in progress: keyboard and
+screen-reader support for the board, visible keyboard focus, and Windows installer
+packaging.
 
 ## Layout
 
@@ -99,3 +101,19 @@ Demo the human-style solving trace (step-by-step explanations):
 
 `Sudoku.App` targets `net10.0-windows` and needs Windows to build/run; Core and its
 tests are platform-neutral.
+
+## Windows installer
+
+On Windows, install the .NET 10 SDK and Inno Setup 6, then run the following from
+PowerShell at the repository root:
+
+```powershell
+.\tools\build-installer.ps1
+```
+
+The script publishes a self-contained x64 app and compiles
+`artifacts\installer\Sudoku-Setup-<version>-x64.exe`; users do not need to install
+.NET separately. Set `DOTNET_EXE` or `INNO_SETUP_COMPILER` if either tool is installed
+outside its usual location. The installer is unsigned, so Windows may show a
+SmartScreen warning. Uninstalling the app leaves player data in
+`%LOCALAPPDATA%\Sudoku\player-data.json` intact.

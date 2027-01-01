@@ -87,7 +87,8 @@
                                        Foreground="#FF312E81"
                                        TextWrapping="Wrap"
                                        LineHeight="17"
-                                       Margin="0,4,0,0"/>
+                                       Margin="0,4,0,0"
+                                       AutomationProperties.LiveSetting="Polite"/>
                             <Button Content="Apply step"
                                     Command="{Binding ApplyHintCommand}"
                                     Style="{StaticResource AccentButton}"
@@ -101,7 +102,8 @@
                                    TextWrapping="Wrap"
                                    FontSize="13"
                                    LineHeight="19"
-                                   Visibility="{Binding IsStatusVisible, Converter={StaticResource BoolToVisibility}}">
+                                   Visibility="{Binding IsStatusVisible, Converter={StaticResource BoolToVisibility}}"
+                                   AutomationProperties.LiveSetting="Polite">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="#FF1E40AF"/>
@@ -305,6 +307,7 @@
                                         <ToggleButton Style="{StaticResource SwatchToggle}"
                                                       Background="{Binding Brush}"
                                                       ToolTip="{Binding Name}"
+                                                      AutomationProperties.Name="{Binding Name}"
                                                       IsChecked="{Binding IsSelected, Mode=OneWay}"
                                                       Command="{Binding DataContext.SelectColorCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                       CommandParameter="{Binding ColorIndex}"/>
@@ -327,6 +330,7 @@
                                                       Width="46"
                                                       Background="{Binding PreviewBrush}"
                                                       ToolTip="{Binding Name}"
+                                                      AutomationProperties.Name="{Binding Name}"
                                                       IsChecked="{Binding IsSelected, Mode=OneWay}"
                                                       Command="{Binding DataContext.SelectAlternatingCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                                       CommandParameter="{Binding PairIndex}"/>
@@ -390,7 +394,8 @@
                                                FontSize="12"
                                                Foreground="#FF4338CA"
                                                TextWrapping="Wrap"
-                                               Margin="0,4,0,0"/>
+                                               Margin="0,4,0,0"
+                                               AutomationProperties.LiveSetting="Polite"/>
                                     <Grid Margin="0,6,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>

@@ -276,6 +276,22 @@ coloring work.
   profile with the system clock; profile APIs accept a `TimeProvider` for
   deterministic tests.
 
+## Tutorials and accessibility (M8-M9)
+
+- **Tutorials (M8)** — `TutorialCatalog` provides a lesson per technique, and
+  `TutorialSession` owns the example board, step display/application, restart, and
+  completion state. `TutorialProgress` is stored with the local player data.
+- **Board accessibility (M9)** — the custom-drawn board is keyboard-focusable and
+  exposes a read-only UI Automation value for the selected cell. Screen readers can
+  hear its row, column, clue/player value, pencil marks, and conflicts as selection
+  or board state changes. Board navigation uses the existing arrow and digit keys.
+  Interactive controls have visible keyboard-focus cues and color swatches have
+  accessible names.
+- **Windows distribution (M9)** — `tools/build-installer.ps1` publishes a
+  self-contained `win-x64` WPF app and invokes the Inno Setup 6 script in
+  `installer/Sudoku.iss`. The installer is per-user, creates Start Menu and optional
+  desktop shortcuts, and leaves local player data untouched on uninstall.
+
 ## Environment notes
 
 - The repo lives on the WSL filesystem (`\\wsl.localhost\Ubuntu\home\david\repos\sudoku`).
