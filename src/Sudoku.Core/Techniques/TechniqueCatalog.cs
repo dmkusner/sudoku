@@ -50,9 +50,13 @@ public sealed class TechniqueCatalog
         XYZWing.Instance,
         SimpleColors.Instance,
         FishyCycle.Instance,
+        ThreeDMedusa.Instance,
         XChain.Instance,
         XYChain.Instance,
         AlternatingInferenceChain.Instance,
+        AlmostLockedSetXz.Instance,
+        AlmostLockedSetChain.Instance,
+        SueDeCoq.Instance,
         ForcingChain.Instance,
         ForcingNet.Instance,
     ]);

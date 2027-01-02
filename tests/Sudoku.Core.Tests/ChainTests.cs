@@ -174,7 +174,12 @@ public class ChainTests
     [Fact]
     public void Chain_techniques_return_null_when_no_chain_applies()
     {
-        ITechnique[] techniques = [XChain.Instance, XYChain.Instance, AlternatingInferenceChain.Instance];
+        ITechnique[] techniques =
+        [
+            XChain.Instance,
+            XYChain.Instance,
+            AlternatingInferenceChain.Instance,
+        ];
         Board empty = Board.Empty();
         Board solved = PuzzleText.Parse(TestPuzzles.ClassicSolution);
         Board shortDigitPath = TestBoards.WithOnlyDigitCandidates(1, 0, 1, 10);
@@ -192,12 +197,21 @@ public class ChainTests
     [Fact]
     public void Chain_techniques_have_the_chains_tier_and_unique_ranks()
     {
-        ITechnique[] techniques = [XChain.Instance, XYChain.Instance, AlternatingInferenceChain.Instance];
+        ITechnique[] techniques =
+        [
+            XChain.Instance,
+            XYChain.Instance,
+            AlternatingInferenceChain.Instance,
+        ];
 
         Assert.All(techniques, technique => Assert.Equal(TechniqueTier.Chains, technique.Tier));
         Assert.Equal(techniques.Length, techniques.Select(technique => technique.Rank).Distinct().Count());
         Assert.Equal(
-            [XChain.Instance, XYChain.Instance, AlternatingInferenceChain.Instance],
+            [
+                XChain.Instance,
+                XYChain.Instance,
+                AlternatingInferenceChain.Instance,
+            ],
             techniques.OrderBy(technique => technique.Rank));
     }
 }

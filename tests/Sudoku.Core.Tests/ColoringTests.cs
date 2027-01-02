@@ -125,7 +125,7 @@ public class ColoringTests
     [Fact]
     public void Coloring_techniques_return_null_when_no_pattern_exists()
     {
-        ITechnique[] techniques = [SimpleColors.Instance, FishyCycle.Instance];
+        ITechnique[] techniques = [SimpleColors.Instance, FishyCycle.Instance, ThreeDMedusa.Instance];
         Board empty = Board.Empty();
         Board solved = PuzzleText.Parse(TestPuzzles.ClassicSolution);
         Board singleCandidate = TestBoards.WithOnlyDigitCandidates(1, 0);
@@ -148,10 +148,10 @@ public class ColoringTests
     [Fact]
     public void Coloring_techniques_have_the_coloring_tier_and_unique_ranks()
     {
-        ITechnique[] techniques = [SimpleColors.Instance, FishyCycle.Instance];
+        ITechnique[] techniques = [SimpleColors.Instance, FishyCycle.Instance, ThreeDMedusa.Instance];
 
         Assert.All(techniques, technique => Assert.Equal(TechniqueTier.Coloring, technique.Tier));
         Assert.Equal(techniques.Length, techniques.Select(technique => technique.Rank).Distinct().Count());
-        Assert.Equal([SimpleColors.Instance, FishyCycle.Instance], techniques.OrderBy(t => t.Rank));
+        Assert.Equal([SimpleColors.Instance, FishyCycle.Instance, ThreeDMedusa.Instance], techniques.OrderBy(t => t.Rank));
     }
 }
