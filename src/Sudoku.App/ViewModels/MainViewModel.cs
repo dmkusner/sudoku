@@ -125,6 +125,13 @@ public sealed class ColorPairOption : INotifyPropertyChanged
 /// </summary>
 public sealed class MainViewModel : INotifyPropertyChanged
 {
+    private enum SidePanelTab
+    {
+        Play,
+        Puzzles,
+        Learn,
+    }
+
     private readonly GameSession _session = new();
     private readonly PlayerProfile _profile;
     private DifficultyOption _selectedDifficulty;
@@ -139,7 +146,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private IReadOnlyList<TutorialLessonOption> _tutorialLessons = [];
     private TutorialSession _tutorialSession;
     private bool _solveRecorded;
-    private bool _isPuzzlesTabActive;
+    private SidePanelTab _activeTab;
 
     public MainViewModel()
         : this(PlayerProfile.CreateDefault())
@@ -213,6 +220,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         // Side-panel tabs:
         ShowPlayTabCommand = new RelayCommand(ShowPlayTab);
         ShowPuzzlesTabCommand = new RelayCommand(ShowPuzzlesTab);
+        ShowLearnTabCommand = new RelayCommand(ShowLearnTab);
         ShowStepCommand = new RelayCommand(ShowTutorialStep);
         ApplyTutorialStepCommand = new RelayCommand(ApplyTutorialStep, () => CurrentTutorialStep is not null);
         CompleteTutorialCommand = new RelayCommand(CompleteTutorial);
@@ -277,12 +285,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// <summary>True when the side panel shows the current-game controls (input, actions, coloring).</summary>
     public bool IsPlayTabActive
     {
-        get => !_isPuzzlesTabActive;
+        get => _activeTab == SidePanelTab.Play;
         set
         {
             if (value)
             {
-                SetPuzzlesTabActive(false);
+                SetActiveTab(SidePanelTab.Play);
             }
             else
             {
@@ -295,12 +303,29 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// <summary>True when the side panel shows new/daily/saved puzzles, statistics, and manual entry.</summary>
     public bool IsPuzzlesTabActive
     {
-        get => _isPuzzlesTabActive;
+        get => _activeTab == SidePanelTab.Puzzles;
         set
         {
             if (value)
             {
-                SetPuzzlesTabActive(true);
+                SetActiveTab(SidePanelTab.Puzzles);
+            }
+            else
+            {
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>True when the side panel shows tutorial lessons.</summary>
+    public bool IsLearnTabActive
+    {
+        get => _activeTab == SidePanelTab.Learn;
+        set
+        {
+            if (value)
+            {
+                SetActiveTab(SidePanelTab.Learn);
             }
             else
             {
@@ -455,6 +480,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public RelayCommand ShowPuzzlesTabCommand { get; }
 
+    public RelayCommand ShowLearnTabCommand { get; }
+
     // Coloring-related commands:
     public RelayCommand ToggleCellColoringCommand { get; }
 
@@ -553,20 +580,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Refresh();
     }
 
-    private void ShowPlayTab() => SetPuzzlesTabActive(false);
+    private void ShowPlayTab() => SetActiveTab(SidePanelTab.Play);
 
-    private void ShowPuzzlesTab() => SetPuzzlesTabActive(true);
+    private void ShowPuzzlesTab() => SetActiveTab(SidePanelTab.Puzzles);
 
-    private void SetPuzzlesTabActive(bool active)
+    private void ShowLearnTab() => SetActiveTab(SidePanelTab.Learn);
+
+    private void SetActiveTab(SidePanelTab tab)
     {
-        if (_isPuzzlesTabActive == active)
+        if (_activeTab == tab)
         {
             return;
         }
 
-        _isPuzzlesTabActive = active;
+        _activeTab = tab;
         OnPropertyChanged(nameof(IsPlayTabActive));
         OnPropertyChanged(nameof(IsPuzzlesTabActive));
+        OnPropertyChanged(nameof(IsLearnTabActive));
     }
 
     private void PlayToday() => PlayDaily(_profile.Today);
