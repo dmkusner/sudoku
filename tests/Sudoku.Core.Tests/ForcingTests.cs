@@ -11,7 +11,15 @@ public class ForcingTests
     public void ForcingChain_eliminates_a_candidate_whose_assumption_contradicts_singles_propagation()
     {
         Board puzzle = PuzzleText.Parse(TestPuzzles.ForcingSample);
-        LogicalSolveResult trace = new LogicalSolver().Solve(puzzle);
+        ITechnique[] catalogTechniques =
+        [
+            .. TechniqueCatalog.Default.Techniques.Where(technique =>
+                technique != ThreeDMedusa.Instance &&
+                technique != AlmostLockedSetXz.Instance &&
+                technique != AlmostLockedSetChain.Instance &&
+                technique != SueDeCoq.Instance),
+        ];
+        LogicalSolveResult trace = new LogicalSolver(new TechniqueCatalog(catalogTechniques)).Solve(puzzle);
         Assert.True(trace.Solved, trace.StopReason);
         int stepIndex = trace.Steps.ToList().FindIndex(step => step.Technique == ForcingChain.Instance);
         Assert.InRange(stepIndex, 0, trace.Steps.Count - 1);

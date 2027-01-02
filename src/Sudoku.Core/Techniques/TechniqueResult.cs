@@ -11,6 +11,9 @@ public readonly record struct Placement(int CellIndex, int Digit);
 /// <summary>A candidate a step rules out.</summary>
 public readonly record struct Elimination(int CellIndex, int Digit);
 
+/// <summary>One visually distinct set of candidates used in a technique's reasoning.</summary>
+public sealed record CandidateHighlightGroup(string Name, IReadOnlyList<CandidateRef> Candidates);
+
 /// <summary>
 /// The outcome of a technique's search. It describes a step without modifying the board,
 /// so the same result can drive hint explanations, highlights, coloring, or be applied.
@@ -36,6 +39,9 @@ public sealed class TechniqueResult
 
     /// <summary>Candidates that form the reasoning (the evidence), for highlighting.</summary>
     public IReadOnlyList<CandidateRef> HighlightCandidates { get; init; } = [];
+
+    /// <summary>Candidate evidence partitioned into visual groups, such as coloring parities.</summary>
+    public IReadOnlyList<CandidateHighlightGroup> CandidateHighlightGroups { get; init; } = [];
 
     /// <summary>Cells the step concludes about (placements).</summary>
     public IReadOnlyList<int> FocusCells { get; init; } = [];

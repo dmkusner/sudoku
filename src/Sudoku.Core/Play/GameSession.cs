@@ -1028,6 +1028,20 @@ public sealed class GameSession
         return true;
     }
 
+    /// <summary>Removes a cell's color as one undoable action.</summary>
+    public bool ClearCellColor(int cellIndex)
+    {
+        ValidateCellIndex(cellIndex);
+        if (_cellColors[cellIndex] < 0)
+        {
+            return false;
+        }
+
+        PushUndo();
+        _cellColors[cellIndex] = -1;
+        return true;
+    }
+
     /// <summary>
     /// Paints (or unpaints, when the candidate already has this color) one candidate in an
     /// empty cell with a palette color. A different existing color is replaced. Undoable.
@@ -1053,6 +1067,28 @@ public sealed class GameSession
 
         PushUndo();
         _candidateColors[slot] = next;
+        return true;
+    }
+
+    /// <summary>Removes a candidate's color as one undoable action.</summary>
+    public bool ClearCandidateColor(int cellIndex, int digit)
+    {
+        ValidateCellIndex(cellIndex);
+        ValidateDigit(digit);
+
+        if (_values[cellIndex] != 0)
+        {
+            return false;
+        }
+
+        int slot = CandidateColorSlot(cellIndex, digit);
+        if (_candidateColors[slot] < 0)
+        {
+            return false;
+        }
+
+        PushUndo();
+        _candidateColors[slot] = -1;
         return true;
     }
 

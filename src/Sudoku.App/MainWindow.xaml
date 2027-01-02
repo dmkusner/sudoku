@@ -89,6 +89,12 @@
                                        LineHeight="17"
                                        Margin="0,4,0,0"
                                        AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock Text="{Binding HintColorLegend}"
+                                       FontSize="10.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0"
+                                       Visibility="{Binding HasHintColorLegend, Converter={StaticResource BoolToVisibility}}"/>
                             <Button Content="Apply step"
                                     Command="{Binding ApplyHintCommand}"
                                     Style="{StaticResource AccentButton}"
@@ -126,6 +132,8 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="8"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <ToggleButton Grid.Column="0"
                                   Content="Play"
@@ -141,6 +149,13 @@
                                   Style="{StaticResource ModeToggle}"
                                   AutomationProperties.Name="Puzzles, archive, saved games, and statistics"
                                   ToolTip="New games, daily archive, saved games, statistics, and manual entry."/>
+                    <ToggleButton Grid.Column="4"
+                                  Content="Learn"
+                                  IsChecked="{Binding IsLearnTabActive, Mode=TwoWay}"
+                                  Command="{Binding ShowLearnTabCommand}"
+                                  Style="{StaticResource ModeToggle}"
+                                  AutomationProperties.Name="Tutorial lessons"
+                                  ToolTip="Learn Sudoku techniques with guided lessons."/>
                 </Grid>
 
                 <Grid Grid.Row="3">
@@ -350,7 +365,7 @@
                                        Foreground="{StaticResource TextSecondaryBrush}"
                                        TextWrapping="Wrap"
                                        LineHeight="15"
-                                       Text="Turn on Cells or Candidates, then click the board to paint. Click a painted target again with the same color to clear it. Alternating advances A/B after each new cell or candidate."/>
+                                       Text="Turn on Cells or Candidates, then left-click the board to paint. Right-click a cell or candidate to remove its color. Left-clicking the same target with its current color also clears it. With coloring off, right-click the selected cell to deselect it. Alternating advances A/B after each new color."/>
 
                             <TextBlock Margin="0,8,0,0"
                                        FontSize="11"
@@ -361,11 +376,11 @@
                         </StackPanel>
                     </ScrollViewer>
 
-                    <!-- PUZZLES: start/load games, daily archive, stats, and manual entry. -->
+                    <!-- LEARN: guided lessons for Sudoku techniques. -->
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
                                   Focusable="False"
-                                  Visibility="{Binding IsPuzzlesTabActive, Converter={StaticResource BoolToVisibility}}">
+                                  Visibility="{Binding IsLearnTabActive, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel Margin="0,0,12,0">
                             <TextBlock Text="LEARN" Style="{StaticResource SectionHeader}"/>
                             <Border Background="#FFF8FAFC"
@@ -441,9 +456,15 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
 
-                            <Border Height="1" Background="{StaticResource BorderBrushSoft}" Margin="0,8,0,8"/>
-
+                    <!-- PUZZLES: start/load games, daily archive, stats, and manual entry. -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Focusable="False"
+                                  Visibility="{Binding IsPuzzlesTabActive, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Margin="0,0,12,0">
                             <TextBlock Text="NEW GAME" Style="{StaticResource SectionHeader}"/>
                             <ListBox x:Name="DifficultyList"
                                      ItemsSource="{Binding Difficulties}"

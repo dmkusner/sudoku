@@ -47,6 +47,27 @@ public class GameSessionColoringTests
     }
 
     [Fact]
+    public void ClearCellColor_removes_only_the_target_and_is_undoable()
+    {
+        var session = new GameSession();
+        session.StartGame(Board.Empty());
+        int amber = ColoringPalette.ColorIndex(0, 0);
+        int blue = ColoringPalette.ColorIndex(0, 1);
+        session.ToggleCellColor(0, amber);
+        session.ToggleCellColor(1, blue);
+
+        Assert.True(session.ClearCellColor(0));
+        Assert.Null(session.CellColorAt(0));
+        Assert.Equal(blue, session.CellColorAt(1));
+        Assert.False(session.ClearCellColor(0));
+
+        Assert.True(session.Undo());
+        Assert.Equal(amber, session.CellColorAt(0));
+        Assert.Equal(blue, session.CellColorAt(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.ClearCellColor(Board.CellCount));
+    }
+
+    [Fact]
     public void ColorCells_paints_a_group_solid_or_alternating_as_one_undoable_action()
     {
         var session = new GameSession();
@@ -110,6 +131,28 @@ public class GameSessionColoringTests
         Assert.False(session.ToggleCandidateColor(cell, 5, green));
         Assert.Throws<ArgumentOutOfRangeException>(() => session.ToggleCandidateColor(cell, 0, green));
         Assert.Throws<ArgumentOutOfRangeException>(() => session.ToggleCandidateColor(cell, 10, green));
+    }
+
+    [Fact]
+    public void ClearCandidateColor_removes_only_the_target_and_is_undoable()
+    {
+        var session = StartedFromClassic();
+        const int cell = 2;
+        int green = ColoringPalette.ColorIndex(1, 0);
+        int pink = ColoringPalette.ColorIndex(1, 1);
+        session.ToggleCandidateColor(cell, 4, green);
+        session.ToggleCandidateColor(cell, 7, pink);
+
+        Assert.True(session.ClearCandidateColor(cell, 4));
+        Assert.Null(session.CandidateColorAt(cell, 4));
+        Assert.Equal(pink, session.CandidateColorAt(cell, 7));
+        Assert.False(session.ClearCandidateColor(cell, 4));
+
+        Assert.True(session.Undo());
+        Assert.Equal(green, session.CandidateColorAt(cell, 4));
+        Assert.Equal(pink, session.CandidateColorAt(cell, 7));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.ClearCandidateColor(cell, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.ClearCandidateColor(Board.CellCount, 4));
     }
 
     [Fact]

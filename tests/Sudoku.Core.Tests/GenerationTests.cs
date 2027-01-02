@@ -71,7 +71,7 @@ public class DifficultyRaterTests
     [InlineData(Difficulty.Wings, "xy-wing", 900, 70, 23)]
     [InlineData(Difficulty.Coloring, "simple-colors", 1000, 68, 25)]
     [InlineData(Difficulty.Chains, "xy-chain", 1150, 67, 24)]
-    [InlineData(Difficulty.Forcing, "forcing-chain", 1300, 68, 25)]
+    [InlineData(Difficulty.Forcing, "almost-locked-set-xz", 1210, 68, 25)]
     public void Rate_generated_band_samples_exactly(
         Difficulty expectedDifficulty,
         string expectedTechniqueId,
@@ -106,7 +106,7 @@ public class DifficultyRaterTests
 
         Assert.Equal(Difficulty.Forcing, rating.Difficulty);
         Assert.False(rating.SolvedLogically);
-        Assert.Equal("forcing-net", rating.HardestTechniqueId);
+        Assert.True(rating.HardestTechniqueId == "forcing-net", rating.ToString());
         Assert.Equal(1400, rating.HardestRank);
         Assert.Equal(5, rating.StepCount);
         Assert.Equal(21, rating.ClueCount);

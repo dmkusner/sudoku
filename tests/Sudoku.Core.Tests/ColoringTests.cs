@@ -23,6 +23,9 @@ public class ColoringTests
         Assert.Equal(
             [new CandidateRef(0, 1), new CandidateRef(1, 1), new CandidateRef(10, 1)],
             result.HighlightCandidates);
+        Assert.Equal(2, result.CandidateHighlightGroups.Count);
+        Assert.Contains(new CandidateRef(0, 1), result.CandidateHighlightGroups[0].Candidates);
+        Assert.Contains(new CandidateRef(1, 1), result.CandidateHighlightGroups[1].Candidates);
         Assert.Equal([0, 10], result.FocusCells);
         Assert.Equal([new CandidateRef(0, 1), new CandidateRef(10, 1)], result.FocusCandidates);
         Assert.Contains("Simple Colors", result.Summary, StringComparison.Ordinal);
@@ -98,6 +101,18 @@ public class ColoringTests
                 new CandidateRef(9, 1),
             ],
             result.HighlightCandidates);
+        Assert.Equal(
+            [
+                new CandidateRef(0, 1),
+                new CandidateRef(12, 1),
+            ],
+            result.CandidateHighlightGroups[0].Candidates);
+        Assert.Equal(
+            [
+                new CandidateRef(3, 1),
+                new CandidateRef(9, 1),
+            ],
+            result.CandidateHighlightGroups[1].Candidates);
         Assert.Equal([19], result.FocusCells);
         Assert.Equal([new CandidateRef(19, 1)], result.FocusCandidates);
         Assert.Contains("Fishy Cycle", result.Summary, StringComparison.Ordinal);
@@ -125,7 +140,7 @@ public class ColoringTests
     [Fact]
     public void Coloring_techniques_return_null_when_no_pattern_exists()
     {
-        ITechnique[] techniques = [SimpleColors.Instance, FishyCycle.Instance];
+        ITechnique[] techniques = [SimpleColors.Instance, FishyCycle.Instance, ThreeDMedusa.Instance];
         Board empty = Board.Empty();
         Board solved = PuzzleText.Parse(TestPuzzles.ClassicSolution);
         Board singleCandidate = TestBoards.WithOnlyDigitCandidates(1, 0);
@@ -148,10 +163,10 @@ public class ColoringTests
     [Fact]
     public void Coloring_techniques_have_the_coloring_tier_and_unique_ranks()
     {
-        ITechnique[] techniques = [SimpleColors.Instance, FishyCycle.Instance];
+        ITechnique[] techniques = [SimpleColors.Instance, FishyCycle.Instance, ThreeDMedusa.Instance];
 
         Assert.All(techniques, technique => Assert.Equal(TechniqueTier.Coloring, technique.Tier));
         Assert.Equal(techniques.Length, techniques.Select(technique => technique.Rank).Distinct().Count());
-        Assert.Equal([SimpleColors.Instance, FishyCycle.Instance], techniques.OrderBy(t => t.Rank));
+        Assert.Equal([SimpleColors.Instance, FishyCycle.Instance, ThreeDMedusa.Instance], techniques.OrderBy(t => t.Rank));
     }
 }

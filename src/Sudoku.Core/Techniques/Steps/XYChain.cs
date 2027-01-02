@@ -208,6 +208,10 @@ public sealed class XYChain : ITechnique
             [
                 .. path.SelectMany(cell => board.CandidatesAt(cell).Digits.Select(d => new CandidateRef(cell, d))),
             ],
+            CandidateHighlightGroups = [
+                new("Even chain cells", [.. path.Where((_, index) => index % 2 == 0).SelectMany(cell => board.CandidatesAt(cell).Digits.Select(d => new CandidateRef(cell, d)))]),
+                new("Odd chain cells", [.. path.Where((_, index) => index % 2 != 0).SelectMany(cell => board.CandidatesAt(cell).Digits.Select(d => new CandidateRef(cell, d)))]),
+            ],
             FocusCells = targets,
             FocusCandidates = [.. eliminations.Select(e => new CandidateRef(e.CellIndex, e.Digit))],
         };
