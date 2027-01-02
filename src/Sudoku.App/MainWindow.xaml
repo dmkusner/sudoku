@@ -89,6 +89,12 @@
                                        LineHeight="17"
                                        Margin="0,4,0,0"
                                        AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock Text="{Binding HintColorLegend}"
+                                       FontSize="10.5"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0"
+                                       Visibility="{Binding HasHintColorLegend, Converter={StaticResource BoolToVisibility}}"/>
                             <Button Content="Apply step"
                                     Command="{Binding ApplyHintCommand}"
                                     Style="{StaticResource AccentButton}"

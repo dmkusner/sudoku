@@ -68,6 +68,10 @@ public sealed class AlmostLockedSetXz : ITechnique
                         Eliminations = eliminations,
                         HighlightCells = [.. first.Cells.Concat(second.Cells).Distinct()],
                         HighlightCandidates = AlmostLockedSetSupport.CandidateRefs(board, [first, second]),
+                        CandidateHighlightGroups = [
+                            new("ALS A", AlmostLockedSetSupport.CandidateRefs(board, [first])),
+                            new("ALS B", AlmostLockedSetSupport.CandidateRefs(board, [second])),
+                        ],
                         FocusCells = [.. eliminations.Select(e => e.CellIndex).Distinct()],
                         FocusCandidates = [.. eliminations.Select(e => new CandidateRef(e.CellIndex, e.Digit))],
                     };

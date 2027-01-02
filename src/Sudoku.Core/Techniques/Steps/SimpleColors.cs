@@ -144,6 +144,10 @@ public sealed class SimpleColors : ITechnique
                         Eliminations = eliminations,
                         HighlightCells = component,
                         HighlightCandidates = [.. component.Select(cell => new CandidateRef(cell, digit))],
+                        CandidateHighlightGroups = [
+                            new("Color A", [.. component.Where(cell => color[cell] == 0).Select(cell => new CandidateRef(cell, digit))]),
+                            new("Color B", [.. component.Where(cell => color[cell] == 1).Select(cell => new CandidateRef(cell, digit))]),
+                        ],
                         FocusCells = [.. eliminations.Select(e => e.CellIndex)],
                         FocusCandidates = [.. eliminations.Select(e => new CandidateRef(e.CellIndex, e.Digit))],
                     };
@@ -204,6 +208,10 @@ public sealed class SimpleColors : ITechnique
                     Eliminations = traps,
                     HighlightCells = component,
                     HighlightCandidates = [.. component.Select(cell => new CandidateRef(cell, digit))],
+                    CandidateHighlightGroups = [
+                        new("Color A", [.. component.Where(cell => color[cell] == 0).Select(cell => new CandidateRef(cell, digit))]),
+                        new("Color B", [.. component.Where(cell => color[cell] == 1).Select(cell => new CandidateRef(cell, digit))]),
+                    ],
                     FocusCells = [.. traps.Select(e => e.CellIndex)],
                     FocusCandidates = [.. traps.Select(e => new CandidateRef(e.CellIndex, e.Digit))],
                 };

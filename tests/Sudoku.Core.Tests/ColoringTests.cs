@@ -23,6 +23,9 @@ public class ColoringTests
         Assert.Equal(
             [new CandidateRef(0, 1), new CandidateRef(1, 1), new CandidateRef(10, 1)],
             result.HighlightCandidates);
+        Assert.Equal(2, result.CandidateHighlightGroups.Count);
+        Assert.Contains(new CandidateRef(0, 1), result.CandidateHighlightGroups[0].Candidates);
+        Assert.Contains(new CandidateRef(1, 1), result.CandidateHighlightGroups[1].Candidates);
         Assert.Equal([0, 10], result.FocusCells);
         Assert.Equal([new CandidateRef(0, 1), new CandidateRef(10, 1)], result.FocusCandidates);
         Assert.Contains("Simple Colors", result.Summary, StringComparison.Ordinal);
@@ -98,6 +101,18 @@ public class ColoringTests
                 new CandidateRef(9, 1),
             ],
             result.HighlightCandidates);
+        Assert.Equal(
+            [
+                new CandidateRef(0, 1),
+                new CandidateRef(12, 1),
+            ],
+            result.CandidateHighlightGroups[0].Candidates);
+        Assert.Equal(
+            [
+                new CandidateRef(3, 1),
+                new CandidateRef(9, 1),
+            ],
+            result.CandidateHighlightGroups[1].Candidates);
         Assert.Equal([19], result.FocusCells);
         Assert.Equal([new CandidateRef(19, 1)], result.FocusCandidates);
         Assert.Contains("Fishy Cycle", result.Summary, StringComparison.Ordinal);

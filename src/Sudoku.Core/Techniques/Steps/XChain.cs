@@ -217,6 +217,10 @@ public sealed class XChain : ITechnique
             Eliminations = eliminations,
             HighlightCells = [.. path],
             HighlightCandidates = [.. path.Select(cell => new CandidateRef(cell, digit))],
+            CandidateHighlightGroups = [
+                new("Even path positions", [.. path.Where((_, index) => index % 2 == 0).Select(cell => new CandidateRef(cell, digit))]),
+                new("Odd path positions", [.. path.Where((_, index) => index % 2 != 0).Select(cell => new CandidateRef(cell, digit))]),
+            ],
             FocusCells = targets,
             FocusCandidates = [.. eliminations.Select(e => new CandidateRef(e.CellIndex, e.Digit))],
         };

@@ -161,6 +161,12 @@ public sealed class SueDeCoq : ITechnique
             Eliminations = eliminations,
             HighlightCells = [.. sets.SelectMany(set => set.Cells).Distinct()],
             HighlightCandidates = AlmostLockedSetSupport.CandidateRefs(board, sets),
+            CandidateHighlightGroups = [
+                new("Line group", AlmostLockedSetSupport.CandidateRefs(board, [lineSet])),
+                new("Box group", AlmostLockedSetSupport.CandidateRefs(board, [boxSet])),
+                new("Core", [.. coreCells.SelectMany(cell =>
+                    board.CandidatesAt(cell).Digits.Select(digit => new CandidateRef(cell, digit)))]),
+            ],
             FocusCells = [.. eliminations.Select(e => e.CellIndex).Distinct()],
             FocusCandidates = [.. eliminations.Select(e => new CandidateRef(e.CellIndex, e.Digit))],
         };

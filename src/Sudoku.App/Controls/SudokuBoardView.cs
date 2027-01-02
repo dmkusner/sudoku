@@ -82,6 +82,10 @@ public sealed class SudokuBoardView : FrameworkElement
 
         return brushes;
     }
+
+    private static readonly Pen[] HintCandidateGroupPens =
+        [.. ColoringBrushes.Select(brush => FrozenPen(brush, 1.5))];
+
     private static readonly Typeface GivenTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     private static readonly Typeface EntryTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private static readonly Typeface PencilTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
@@ -275,17 +279,22 @@ public sealed class SudokuBoardView : FrameworkElement
                 string text = digit.ToString(CultureInfo.InvariantCulture);
                 int? candidateColor = session.CandidateColorAt(cell, digit);
                 Brush? coloredChip = candidateColor is int ci ? ColoringBrushes[ci] : null;
+                int highlightGroup = hintLayer.CandidateGroupIndices[(cell * 9) + digit - 1];
+                Brush? groupChip = highlightGroup >= 0
+                    ? ColoringBrushes[highlightGroup % ColoringBrushes.Length]
+                    : null;
                 bool isFocus = (focusMask & bit) != 0;
                 bool isEvidence = (evidenceMask & bit) != 0;
 
                 if (isFocus)
                 {
-                    drawingContext.DrawRoundedRectangle(coloredChip ?? HintFocusChip, null, chipRect, chipRadius, chipRadius);
+                    drawingContext.DrawRoundedRectangle(coloredChip ?? groupChip ?? HintFocusChip, null, chipRect, chipRadius, chipRadius);
                     if (coloredChip is not null)
                     {
                         drawingContext.DrawRoundedRectangle(null, HintFocusOutlinePen, chipRect, chipRadius, chipRadius);
                     }
 
+                    DrawCandidateGroupOutline();
                     DrawCentered(drawingContext, text, PencilHighlightTypeface, pencilFontSize, HintFocusText, pixelsPerDip, miniArea);
                     if ((hintLayer.StruckCandidates[cell] & bit) != 0)
                     {
@@ -298,22 +307,37 @@ public sealed class SudokuBoardView : FrameworkElement
                 }
                 else if (isEvidence)
                 {
-                    drawingContext.DrawRoundedRectangle(coloredChip ?? HintEvidenceChip, null, chipRect, chipRadius, chipRadius);
+                    drawingContext.DrawRoundedRectangle(coloredChip ?? groupChip ?? HintEvidenceChip, null, chipRect, chipRadius, chipRadius);
                     if (coloredChip is not null)
                     {
                         drawingContext.DrawRoundedRectangle(null, HintEvidenceOutlinePen, chipRect, chipRadius, chipRadius);
                     }
 
+                    DrawCandidateGroupOutline();
                     DrawCentered(drawingContext, text, PencilHighlightTypeface, pencilFontSize, HintEvidenceText, pixelsPerDip, miniArea);
                 }
-                else if (coloredChip is not null)
+                else if (coloredChip is not null || groupChip is not null)
                 {
-                    drawingContext.DrawRoundedRectangle(coloredChip, null, chipRect, chipRadius, chipRadius);
+                    drawingContext.DrawRoundedRectangle(coloredChip ?? groupChip, null, chipRect, chipRadius, chipRadius);
+                    DrawCandidateGroupOutline();
                     DrawCentered(drawingContext, text, PencilHighlightTypeface, pencilFontSize, GivenForeground, pixelsPerDip, miniArea);
                 }
                 else
                 {
                     DrawCentered(drawingContext, text, PencilTypeface, pencilFontSize, PencilForeground, pixelsPerDip, miniArea);
+                }
+
+                void DrawCandidateGroupOutline()
+                {
+                    if (coloredChip is not null && groupChip is not null)
+                    {
+                        drawingContext.DrawRoundedRectangle(
+                            null,
+                            HintCandidateGroupPens[highlightGroup % HintCandidateGroupPens.Length],
+                            chipRect,
+                            chipRadius,
+                            chipRadius);
+                    }
                 }
             }
         }
@@ -572,6 +596,15 @@ public sealed class SudokuBoardView : FrameworkElement
                 FocusCandidates[candidate.CellIndex] |= CandidateSet.OfDigit(candidate.Digit).Mask;
             }
 
+            for (int groupIndex = 0; groupIndex < hint.CandidateHighlightGroups.Count; groupIndex++)
+            {
+                foreach (CandidateRef candidate in hint.CandidateHighlightGroups[groupIndex].Candidates)
+                {
+                    EvidenceCandidates[candidate.CellIndex] |= CandidateSet.OfDigit(candidate.Digit).Mask;
+                    CandidateGroupIndices[(candidate.CellIndex * 9) + candidate.Digit - 1] = groupIndex;
+                }
+            }
+
             foreach (Elimination elimination in hint.Eliminations)
             {
                 StruckCandidates[elimination.CellIndex] |= CandidateSet.OfDigit(elimination.Digit).Mask;
@@ -591,6 +624,15 @@ public sealed class SudokuBoardView : FrameworkElement
         public ushort[] FocusCandidates { get; } = new ushort[Board.CellCount];
 
         public ushort[] StruckCandidates { get; } = new ushort[Board.CellCount];
+
+        public int[] CandidateGroupIndices { get; } = CreateCandidateGroupIndices();
+
+        private static int[] CreateCandidateGroupIndices()
+        {
+            var indices = new int[Board.CellCount * 9];
+            Array.Fill(indices, -1);
+            return indices;
+        }
     }
 
     private readonly record struct BoardMetrics(double OriginX, double OriginY, double CellSize)

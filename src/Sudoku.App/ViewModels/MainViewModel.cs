@@ -431,6 +431,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public string HintExplanation => Session.CurrentHint?.Step?.Explanation ?? string.Empty;
 
+    public string HintColorLegend
+    {
+        get
+        {
+            IReadOnlyList<CandidateHighlightGroup>? groups = Session.CurrentHint?.Step?.CandidateHighlightGroups;
+            return groups is { Count: > 0 }
+                ? string.Join(
+                    "  |  ",
+                    groups.Select((group, index) =>
+                        $"{ColoringPalette.NameAt(index % ColoringPalette.ColorCount)}: {group.Name}"))
+                : string.Empty;
+        }
+    }
+
+    public bool HasHintColorLegend =>
+        Session.CurrentHint?.Step?.CandidateHighlightGroups.Count > 0;
+
     /// <summary>True when the message card should show the plain status message (no hint on display).</summary>
     public bool IsStatusVisible => !HasActiveHint && _statusMessage.Length > 0;
 

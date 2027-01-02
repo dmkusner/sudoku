@@ -257,6 +257,10 @@ public sealed class AlternatingInferenceChain : ITechnique
             Eliminations = eliminations,
             HighlightCells = [.. path.Select(node => node / 9).Distinct()],
             HighlightCandidates = [.. path.Select(node => new CandidateRef(node / 9, (node % 9) + 1))],
+            CandidateHighlightGroups = [
+                new("Even path positions", [.. path.Where((_, index) => index % 2 == 0).Select(node => new CandidateRef(node / 9, (node % 9) + 1))]),
+                new("Odd path positions", [.. path.Where((_, index) => index % 2 != 0).Select(node => new CandidateRef(node / 9, (node % 9) + 1))]),
+            ],
             FocusCells = [.. eliminations.Select(e => e.CellIndex).Distinct()],
             FocusCandidates = [.. eliminations.Select(e => new CandidateRef(e.CellIndex, e.Digit))],
         };

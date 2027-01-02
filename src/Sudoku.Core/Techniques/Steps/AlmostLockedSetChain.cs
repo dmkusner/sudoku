@@ -174,6 +174,12 @@ public sealed class AlmostLockedSetChain : ITechnique
             Eliminations = eliminations,
             HighlightCells = [.. chain.SelectMany(set => set.Cells).Distinct()],
             HighlightCandidates = AlmostLockedSetSupport.CandidateRefs(board, chain),
+            CandidateHighlightGroups = [
+                .. chain.Select((set, index) =>
+                    new CandidateHighlightGroup(
+                        $"ALS {index + 1}",
+                        AlmostLockedSetSupport.CandidateRefs(board, [set]))),
+            ],
             FocusCells = [.. eliminations.Select(e => e.CellIndex).Distinct()],
             FocusCandidates = [.. eliminations.Select(e => new CandidateRef(e.CellIndex, e.Digit))],
         };

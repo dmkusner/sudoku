@@ -115,6 +115,9 @@ public class AdvancedTechniqueTests
         Assert.Equal(before, TestBoards.StateSignature(board));
         Assert.Contains(new Elimination(2, 1), result.Eliminations);
         Assert.Contains("sees both colors", result.Summary, StringComparison.Ordinal);
+        Assert.Equal(2, result.CandidateHighlightGroups.Count);
+        Assert.Contains(new CandidateRef(0, 1), result.CandidateHighlightGroups[0].Candidates);
+        Assert.Contains(new CandidateRef(20, 1), result.CandidateHighlightGroups[1].Candidates);
         Assert.Contains("3D Medusa", result.Summary, StringComparison.Ordinal);
         Assert.True(result.HasEffect);
     }

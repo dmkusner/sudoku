@@ -111,6 +111,7 @@ public sealed class ThreeDMedusa : ITechnique
                     string colorName = color == 0 ? "first" : "second";
                     return CreateResult(
                         component,
+                        colors,
                         eliminationsForColor,
                         $"3D Medusa: the {colorName} color conflicts at {firstName} and {secondName}",
                         $"Candidates {firstName} and {secondName} have the {colorName} color but cannot both be true. That color is impossible, so all candidates of that color are eliminated.");
@@ -159,6 +160,7 @@ public sealed class ThreeDMedusa : ITechnique
                     int cell = target / 9;
                     return CreateResult(
                         component,
+                        colors,
                         [new Elimination(cell, digit)],
                         $"3D Medusa: {CandidateName(target)} sees both colors; remove {digit}",
                         $"The strong links color this component in two alternatives. {CandidateName(target)} conflicts with candidates in both color groups, so it is false whichever color is true.");
@@ -171,6 +173,7 @@ public sealed class ThreeDMedusa : ITechnique
 
     private TechniqueResult CreateResult(
         List<int> component,
+        int[] colors,
         IReadOnlyList<Elimination> eliminations,
         string summary,
         string explanation)
@@ -183,6 +186,10 @@ public sealed class ThreeDMedusa : ITechnique
             Eliminations = eliminations,
             HighlightCells = [.. component.Select(node => node / 9).Distinct()],
             HighlightCandidates = [.. component.Select(node => new CandidateRef(node / 9, (node % 9) + 1))],
+            CandidateHighlightGroups = [
+                new("Color A", [.. component.Where(node => colors[node] == 0).Select(node => new CandidateRef(node / 9, (node % 9) + 1))]),
+                new("Color B", [.. component.Where(node => colors[node] == 1).Select(node => new CandidateRef(node / 9, (node % 9) + 1))]),
+            ],
             FocusCells = [.. eliminations.Select(e => e.CellIndex).Distinct()],
             FocusCandidates = [.. eliminations.Select(e => new CandidateRef(e.CellIndex, e.Digit))],
         };
