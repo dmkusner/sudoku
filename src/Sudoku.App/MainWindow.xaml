@@ -365,7 +365,7 @@
                                        Foreground="{StaticResource TextSecondaryBrush}"
                                        TextWrapping="Wrap"
                                        LineHeight="15"
-                                       Text="Turn on Cells or Candidates, then click the board to paint. Click a painted target again with the same color to clear it. Alternating advances A/B after each new cell or candidate."/>
+                                       Text="Turn on Cells or Candidates, then left-click the board to paint. Right-click a cell or candidate to remove its color. Left-clicking the same target with its current color also clears it. With coloring off, right-click the selected cell to deselect it. Alternating advances A/B after each new color."/>
 
                             <TextBlock Margin="0,8,0,0"
                                        FontSize="11"

@@ -105,7 +105,7 @@ public sealed class SudokuBoardView : FrameworkElement
         SnapsToDevicePixels = true;
         UseLayoutRounding = true;
         AutomationProperties.SetName(this, "Sudoku board");
-        AutomationProperties.SetHelpText(this, "Use arrow keys to move between cells. Press 1 through 9 to enter a digit, P to toggle pencil marks, Delete to erase, and H for a hint.");
+        AutomationProperties.SetHelpText(this, "Use arrow keys to move between cells. Press 1 through 9 to enter a digit, P to toggle pencil marks, Delete to erase, and H for a hint. When coloring is active, right-click a cell or candidate to remove its color; with coloring off, right-click the selected cell to deselect it.");
         AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Polite);
     }
 
@@ -134,8 +134,9 @@ public sealed class SudokuBoardView : FrameworkElement
         }
 
         int selected = session.SelectedCell;
-        int selectedValue = session.ValueAt(selected);
-        IReadOnlyList<int> peers = Peers.Of(selected);
+        bool hasSelection = viewModel.HasCellSelection;
+        int selectedValue = hasSelection ? session.ValueAt(selected) : 0;
+        IReadOnlyList<int> peers = hasSelection ? Peers.Of(selected) : Array.Empty<int>();
         IReadOnlySet<int> conflicts = session.ConflictCells;
         TechniqueResult? hint = session.CurrentHint?.Step;
         var hintLayer = new HintLayer(hint);
@@ -148,7 +149,7 @@ public sealed class SudokuBoardView : FrameworkElement
                 fill = PeerBackground;
             }
 
-            if (selectedValue != 0 &&
+            if (hasSelection && selectedValue != 0 &&
                 cell != selected &&
                 (session.ValueAt(cell) == selectedValue ||
                  (session.ValueAt(cell) == 0 && session.MarksAt(cell).Contains(selectedValue))))
@@ -156,7 +157,7 @@ public sealed class SudokuBoardView : FrameworkElement
                 fill = SameDigitBackground;
             }
 
-            if (cell == selected)
+            if (hasSelection && cell == selected)
             {
                 fill = SelectedBackground;
             }
@@ -359,14 +360,17 @@ public sealed class SudokuBoardView : FrameworkElement
             }
         }
 
-        Rect selectedArea = metrics.CellRect(selected);
-        Rect selectedOutline = new(selectedArea.X + 1.5, selectedArea.Y + 1.5, selectedArea.Width - 3, selectedArea.Height - 3);
-        drawingContext.DrawRoundedRectangle(
-            null,
-            IsKeyboardFocused ? FocusedSelectionPen : SelectionPen,
-            selectedOutline,
-            3,
-            3);
+        if (hasSelection)
+        {
+            Rect selectedArea = metrics.CellRect(selected);
+            Rect selectedOutline = new(selectedArea.X + 1.5, selectedArea.Y + 1.5, selectedArea.Width - 3, selectedArea.Height - 3);
+            drawingContext.DrawRoundedRectangle(
+                null,
+                IsKeyboardFocused ? FocusedSelectionPen : SelectionPen,
+                selectedOutline,
+                3,
+                3);
+        }
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -394,6 +398,37 @@ public sealed class SudokuBoardView : FrameworkElement
         }
 
         e.Handled = true;
+    }
+
+    protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseRightButtonDown(e);
+
+        Point point = e.GetPosition(this);
+        if (ViewModel is not { } viewModel || !TryGetCell(point, out int cell))
+        {
+            return;
+        }
+
+        if (viewModel.IsCellColoringActive)
+        {
+            viewModel.ClearCellColor(cell);
+            e.Handled = true;
+        }
+        else if (viewModel.IsCandidateColoringActive
+            && viewModel.Session.IsEmpty(cell)
+            && TryGetCandidate(point, cell, out int digit))
+        {
+            viewModel.ClearCandidateColor(cell, digit);
+            e.Handled = true;
+        }
+        else if (!viewModel.IsColoringActive
+            && viewModel.HasCellSelection
+            && viewModel.Session.SelectedCell == cell)
+        {
+            viewModel.DeselectCell(cell);
+            e.Handled = true;
+        }
     }
 
     private static void DrawCentered(
@@ -452,6 +487,11 @@ public sealed class SudokuBoardView : FrameworkElement
             }
 
             GameSession session = viewModel.Session;
+            if (!viewModel.HasCellSelection)
+            {
+                return "No cell selected.";
+            }
+
             int cell = session.SelectedCell;
             int row = Board.RowOf(cell) + 1;
             int column = Board.ColOf(cell) + 1;

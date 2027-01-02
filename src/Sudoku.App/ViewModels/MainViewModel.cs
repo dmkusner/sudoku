@@ -138,6 +138,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _statusMessage = string.Empty;
     private StatusKind _statusTone = StatusKind.Info;
     private ColoringTool _coloringTool = ColoringTool.None;
+    private bool _hasCellSelection = true;
     private int _activeColorIndex;
     private int? _alternatingPairIndex;
     private int _alternatingSide;
@@ -203,7 +204,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         UndoCommand = new RelayCommand(Undo, () => Session.CanUndo);
         RedoCommand = new RelayCommand(Redo, () => Session.CanRedo);
         TogglePencilCommand = new RelayCommand(TogglePencil, () => CanUsePencilMode);
-        EraseCommand = new RelayCommand(Erase);
+        EraseCommand = new RelayCommand(Erase, () => HasCellSelection);
         FillPencilMarksCommand = new RelayCommand(FillPencilMarks, () => !IsEnteringPuzzle);
         RestartCommand = new RelayCommand(Restart, () => CanClearEntries);
         HintCommand = new RelayCommand(RequestHint, () => !IsEnteringPuzzle);
@@ -339,6 +340,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public StatusKind StatusTone => _statusTone;
 
     public bool IsEnteringPuzzle => Session.Phase == GamePhase.EnteringPuzzle;
+
+    public bool HasCellSelection => _hasCellSelection;
 
     public bool CanUsePencilMode => !IsEnteringPuzzle;
 
@@ -532,12 +535,24 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public void SelectCell(int cellIndex)
     {
-        if (cellIndex == Session.SelectedCell)
+        if (cellIndex == Session.SelectedCell && HasCellSelection)
         {
             return;
         }
 
         Session.SelectCell(cellIndex);
+        _hasCellSelection = true;
+        Refresh();
+    }
+
+    public void DeselectCell(int cellIndex)
+    {
+        if (IsColoringActive || !HasCellSelection || cellIndex != Session.SelectedCell)
+        {
+            return;
+        }
+
+        _hasCellSelection = false;
         Refresh();
     }
 
@@ -552,6 +567,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public void EnterDigit(int digit)
     {
+        if (!HasCellSelection)
+        {
+            return;
+        }
+
         bool wasEntering = IsEnteringPuzzle;
         if (Session.EnterDigit(digit))
         {
@@ -567,6 +587,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void Erase()
     {
+        if (!HasCellSelection)
+        {
+            return;
+        }
+
         if (Session.Erase())
         {
             AfterBoardEdit();
@@ -590,6 +615,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         Session.StartGame(generated.Puzzle, GameMetadata.Generated(SelectedDifficulty.Value));
+        _hasCellSelection = true;
         _solveRecorded = false;
         _profile.RecordGameStarted();
         ShowPlayTab();
@@ -642,6 +668,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         Session.StartGame(generated.Puzzle, GameMetadata.Daily(date, SelectedDifficulty.Value));
+        _hasCellSelection = true;
         _solveRecorded = false;
         _profile.RecordGameStarted();
         ShowPlayTab();
@@ -655,6 +682,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         _coloringTool = ColoringTool.None;
         Session.StartManualEntry();
+        _hasCellSelection = true;
         _solveRecorded = false;
         ShowPlayTab();
         SetStatus("Type the puzzle's clues, then choose Start solving. Erase removes the selected clue.", StatusKind.Info);
@@ -665,6 +693,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (Session.TryStartSolving(out string? error))
         {
+            _hasCellSelection = true;
             _solveRecorded = false;
             _profile.RecordGameStarted();
             ShowPlayTab();
@@ -834,6 +863,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         _coloringTool = ColoringTool.None;
+        _hasCellSelection = true;
         _solveRecorded = Session.IsSolved || Session.SolutionRevealed;
         if (option.Game.Metadata is { } metadata && (int)metadata.Difficulty >= 0 && (int)metadata.Difficulty < Difficulties.Count)
         {
@@ -993,6 +1023,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Refresh();
     }
 
+    /// <summary>Removes a cell's scratch color while cell coloring is active.</summary>
+    public void ClearCellColor(int cellIndex)
+    {
+        if (IsCellColoringActive && !IsEnteringPuzzle && Session.ClearCellColor(cellIndex))
+        {
+            Refresh();
+        }
+    }
+
     /// <summary>Paints a candidate with the active brush (called by the board view while candidate coloring is active).</summary>
     public void PaintCandidate(int cellIndex, int digit)
     {
@@ -1014,6 +1053,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         Refresh();
+    }
+
+    /// <summary>Removes a candidate's scratch color while candidate coloring is active.</summary>
+    public void ClearCandidateColor(int cellIndex, int digit)
+    {
+        if (IsCandidateColoringActive && !IsEnteringPuzzle && Session.ClearCandidateColor(cellIndex, digit))
+        {
+            Refresh();
+        }
     }
 
     private void ClearColors()
@@ -1104,6 +1152,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             _tutorialSession = new TutorialSession(option.Lesson);
             _session.LoadState(_tutorialSession.Game.ExportState(), GameMetadata.Manual);
+            _hasCellSelection = true;
             Refresh();
         }
     }
@@ -1112,6 +1161,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         _tutorialSession.ShowStep();
         _session.LoadState(_tutorialSession.Game.ExportState(), GameMetadata.Manual);
+        _hasCellSelection = true;
         Refresh();
     }
 
@@ -1120,6 +1170,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (_tutorialSession.ApplyStep())
         {
             _session.LoadState(_tutorialSession.Game.ExportState(), GameMetadata.Manual);
+            _hasCellSelection = true;
             Refresh();
         }
     }
@@ -1138,6 +1189,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         _tutorialSession.Restart();
         _session.LoadState(_tutorialSession.Game.ExportState(), GameMetadata.Manual);
+        _hasCellSelection = true;
         Refresh();
     }
 
